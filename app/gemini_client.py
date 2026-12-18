@@ -3,9 +3,9 @@ import os
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
-from schemas.analysis import HousingAnalysis
-from schemas.repair import RepairPlan
-from schemas.pricing import PriceResearchResult
+from app.schemas.analysis import HousingAnalysis
+from app.schemas.repair import RepairPlan
+from app.schemas.pricing import PriceResearchResult
 
 # Load environment variables from .env
 load_dotenv()

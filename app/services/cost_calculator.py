@@ -1,7 +1,7 @@
 
 from decimal import Decimal
 
-from schemas.cost import (
+from app.schemas.cost import (
     CostCalculationRequest,
     CostCalculationResult,
     CostLine

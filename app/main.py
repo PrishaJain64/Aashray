@@ -1,17 +1,21 @@
 
 from fastapi import FastAPI
-from gemini_client import generate_response,analyze_image,generate_repair_options,research_material_prices
-from schemas.analysis import HousingAnalysis
+from app.gemini_client import generate_response,analyze_image,generate_repair_options,research_material_prices
+from app.schemas.analysis import HousingAnalysis
 from fastapi import Query
-from schemas.repair import RepairPlan
+from app.schemas.repair import RepairPlan
 from fastapi import UploadFile, File, HTTPException
 from pathlib import Path
 from PIL import Image, UnidentifiedImageError
 from io import BytesIO
 import uuid
-from groq_client import research_material_prices_groq
-from schemas.cost import CostCalculationRequest
-from services.cost_calculator import calculate_repair_cost
+from app.groq_client import research_material_prices_groq
+from app.schemas.cost import CostCalculationRequest
+from app.services.cost_calculator import calculate_repair_cost
+from app.schemas.geometry import GeometryRepairPlan
+from app.services.geometry_validator import validate_geometry_plan
+from app.services.geometry_generator import generate_geometry_instructions
+from app.schemas.geometry_request import GeometryGenerationRequest
 
 
 app = FastAPI(
@@ -294,3 +298,41 @@ async def calculate_cost(request: CostCalculationRequest):
         "success": True,
         "cost_estimate": result.model_dump(mode="json")
     }
+
+@app.post("/api/validate-geometry")
+async def validate_geometry(request: GeometryRepairPlan):
+
+    try:
+        validated_plan = validate_geometry_plan(request)
+
+        return {
+            "success": True,
+            "message": "Geometry instructions validated successfully",
+            "validated_plan": validated_plan.model_dump()
+        }
+
+    except ValueError as e:
+        raise HTTPException(
+            status_code=400,
+            detail=str(e)
+        )
+
+@app.post("/api/generate-geometry")
+async def generate_geometry(request: GeometryGenerationRequest):
+    try:
+        geometry_plan, provider = generate_geometry_instructions(
+            request.analysis,
+            request.repair_plan
+        )
+
+        return {
+            "success": True,
+            "provider": provider,
+            "geometry_plan": geometry_plan.model_dump()
+        }
+
+    except Exception as e:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Geometry generation failed: {str(e)}"
+        )

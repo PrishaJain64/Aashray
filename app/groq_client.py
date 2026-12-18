@@ -4,8 +4,8 @@ import json
 from dotenv import load_dotenv
 from groq import Groq
 
-from schemas.pricing import PriceResearchResult
-from schemas.repair import RepairPlan
+from app.schemas.pricing import PriceResearchResult
+from app.schemas.repair import RepairPlan
 
 load_dotenv()
 

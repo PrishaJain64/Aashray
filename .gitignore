@@ -14,3 +14,4 @@ pyproject.toml
 list_models.py
 .python-version
 uploads
+frontend/node_modules

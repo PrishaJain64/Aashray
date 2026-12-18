@@ -1,20 +1,18 @@
 
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
 import { createHouse } from "./three/houseLoader.js";
-import {
-    addTinRoofPatch,
-    addRoofSealant,
-    addEmergencyTarp
-} from "./three/repairs.js";
-import "./style.css";
+import { applyGeometryPlan } from "./three/repairs.js";
 import { getHouseMetadata } from "./three/houseMetadata.js";
 
-console.log(getHouseMetadata("tin"));
-console.log(getHouseMetadata("plastic"));
-console.log(getHouseMetadata("mud"));
+import "./style.css";
 
 const viewer = document.getElementById("viewer");
+
+// ------------------------------------
+// SCENE SETUP
+// ------------------------------------
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xe8e8e8);
@@ -46,6 +44,10 @@ sunlight.position.set(5, 10, 7);
 sunlight.castShadow = true;
 scene.add(sunlight);
 
+// ------------------------------------
+// GROUND
+// ------------------------------------
+
 const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(20, 20),
     new THREE.MeshStandardMaterial({ color: 0xd9c3a3 })
@@ -54,12 +56,20 @@ const ground = new THREE.Mesh(
 ground.rotation.x = -Math.PI / 2;
 ground.position.y = -0.05;
 ground.receiveShadow = true;
+
 scene.add(ground);
 
-let currentHouse;
-let currentRepair = null;
-let selectedRepair = "patch";
+// ------------------------------------
+// HOUSE STATE
+// ------------------------------------
+
+let currentHouse = null;
+let currentHouseType = "tin";
 let showingAfter = true;
+
+// ------------------------------------
+// LOAD HOUSE
+// ------------------------------------
 
 function loadHouse(type) {
 
@@ -70,80 +80,132 @@ function loadHouse(type) {
     const houseData = createHouse(type);
 
     currentHouse = houseData.model;
-
-    const currentMetadata = houseData.metadata;
+    currentHouseType = type;
 
     scene.add(currentHouse);
 
-    console.log("Selected house:", currentMetadata);
+    console.log("Selected house:", houseData.metadata);
+    console.log("Components:", currentHouse.userData.components);
+    console.log("Anchors:", currentHouse.userData.anchors);
 
     controls.target.set(0, 1.4, 0);
     controls.update();
 }
-function applyRepair(type) {
 
-    selectedRepair = type;
+// ------------------------------------
+// SHOW / HIDE AI REPAIRS
+// ------------------------------------
 
-    // Remove the previous repair
-    if (currentRepair) {
-        currentRepair.parent.remove(currentRepair);
-        currentRepair = null;
-    }
+function setRepairsVisible(visible) {
 
-    // Only tin houses currently support these repairs
     if (!currentHouse || !currentHouse.userData.anchors) {
         return;
     }
 
-    if (type === "patch") {
-        currentRepair = addTinRoofPatch(
-            currentHouse, "front", 0, 0.8
-        );
-    }
+    const anchors = currentHouse.userData.anchors;
 
-    else if (type === "sealant") {
-        currentRepair = addRoofSealant(
-            currentHouse, "front", 0, 0.8
-        );
-    }
+    for (const anchor of Object.values(anchors)) {
 
-    else if (type === "tarp") {
-        currentRepair = addEmergencyTarp(
-            currentHouse, "front", 0, 0.8
+        const repairGroup = anchor.getObjectByName(
+            "__aashray_repairs"
         );
-    }
 
-    if (currentRepair) {
-    currentRepair.visible = showingAfter;
+        if (repairGroup) {
+            repairGroup.visible = visible;
+        }
+    }
 }
+
+// ------------------------------------
+// GENERATE AI GEOMETRY
+// ------------------------------------
+
+async function generateAIRepair(analysis, repairPlan) {
+
+    if (!currentHouse) {
+        throw new Error("No house selected");
+    }
+
+    console.log("Sending geometry generation request...");
+
+    const response = await fetch(
+        "http://127.0.0.1:8000/api/generate-geometry",
+        {
+            method: "POST",
+
+            headers: {
+                "Content-Type": "application/json"
+            },
+
+            body: JSON.stringify({
+                analysis: analysis,
+                repair_plan: repairPlan
+            })
+        }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok) {
+        throw new Error(
+            result.detail || "Geometry generation failed"
+        );
+    }
+
+    if (!result.success) {
+        throw new Error("Geometry generation was unsuccessful");
+    }
+
+    // Make sure the generated plan matches the selected house.
+    if (result.geometry_plan.house_type !== currentHouseType) {
+        throw new Error(
+            "Generated geometry does not match the selected house"
+        );
+    }
+
+    // Remove the previous AI repair visualization.
+    setRepairsVisible(false);
+
+    const createdObjects = applyGeometryPlan(
+        currentHouse,
+        result.geometry_plan
+    );
+
+    setRepairsVisible(showingAfter);
+
+    console.log("Geometry provider:", result.provider);
+    console.log("Generated geometry plan:", result.geometry_plan);
+    console.log("Created 3D objects:", createdObjects);
+
+    return result;
 }
+
+// ------------------------------------
+// BEFORE / AFTER COMPARISON
+// ------------------------------------
+
 function showComparison(showAfter) {
 
     showingAfter = showAfter;
 
-    if (currentRepair) {
-        currentRepair.visible = showAfter;
-    }
-
+    setRepairsVisible(showAfter);
 }
 
+// ------------------------------------
+// HOUSE SELECTION
+// ------------------------------------
+
 document.querySelectorAll("[data-house]").forEach(button => {
+
     button.addEventListener("click", () => {
         loadHouse(button.dataset.house);
     });
-});
-document.querySelectorAll("[data-repair]").forEach(button => {
-
-    button.addEventListener("click", () => {
-
-        if (!currentHouse || !currentHouse.userData.anchors) {
-            return;
-        }
-
-        applyRepair(button.dataset.repair);
-    });
 
 });
+
+// ------------------------------------
+// BEFORE / AFTER BUTTONS
+// ------------------------------------
 
 document.getElementById("beforeBtn").addEventListener("click", () => {
     showComparison(false);
@@ -153,7 +215,15 @@ document.getElementById("afterBtn").addEventListener("click", () => {
     showComparison(true);
 });
 
+// ------------------------------------
+// INITIAL HOUSE
+// ------------------------------------
+
 loadHouse("tin");
+
+// ------------------------------------
+// RESIZE
+// ------------------------------------
 
 window.addEventListener("resize", () => {
 
@@ -161,7 +231,12 @@ window.addEventListener("resize", () => {
     camera.updateProjectionMatrix();
 
     renderer.setSize(window.innerWidth, window.innerHeight);
+
 });
+
+// ------------------------------------
+// ANIMATION
+// ------------------------------------
 
 function animate() {
 
@@ -169,7 +244,152 @@ function animate() {
 
     controls.update();
     renderer.render(scene, camera);
+
 }
-console.log(currentHouse.userData.components);
-console.log(currentHouse.userData.anchors);
+
 animate();
+
+// ------------------------------------
+// TEMPORARY INTEGRATION BRIDGE
+// ------------------------------------
+
+// Allows the existing frontend workflow to call
+// geometry generation once analysis and repair data exist.
+
+window.generateAIRepair = generateAIRepair;
+// Allow Swagger-generated geometry plans to be rendered.
+window.displayRepairPlan = function (geometryPlan) {
+
+    if (!currentHouse) {
+        throw new Error("No house selected");
+    }
+
+    if (geometryPlan.house_type !== currentHouseType) {
+        loadHouse(geometryPlan.house_type);
+    }
+
+    // Clear previous generated repairs.
+    for (const anchor of Object.values(currentHouse.userData.anchors)) {
+        const group = anchor.getObjectByName("__aashray_repairs");
+
+        if (group) {
+            anchor.remove(group);
+        }
+    }
+
+    const createdObjects = applyGeometryPlan(
+        currentHouse,
+        geometryPlan
+    );
+
+    showingAfter = true;
+    setRepairsVisible(true);
+
+    console.log("Swagger repair plan rendered:", createdObjects);
+
+    return createdObjects;
+};
+// ------------------------------------
+// FRONTEND REPAIR PREVIEWS
+// ------------------------------------
+
+const repairPreviews = {
+    patch: {
+    house_type: "tin",
+    modifications: [
+        {
+            component: "frontRoof",
+            operation: "add_geometry",
+            geometry: {
+                type: "box",
+                dimensions: [0.65, 0.025, 0.55],
+                position: [0, 0.06, 0.8],
+                rotation: [0, 0, 0],
+                material: "new"
+            },
+            reason: "Metal roof patch preview"
+        }
+    ],
+    visualization_notes: "Metal patch covering the damaged roof"
+},
+
+    sealant: {
+    house_type: "tin",
+    modifications: [
+        {
+            component: "frontRoof",
+            operation: "add_geometry",
+            geometry: {
+                type: "box",
+                dimensions: [0.8, 0.12, 0.8],
+                position: [0, 0.07, 0.8],
+                rotation: [0, 0, 0],
+                material: "tape"
+            },
+            reason: "Sealant visibility test"
+        }
+    ],
+    visualization_notes: "Large sealant visibility test"
+},
+
+    tarp: {
+        house_type: "tin",
+        modifications: [
+            {
+                component: "frontRoof",
+                operation: "add_geometry",
+                geometry: {
+                    type: "box",
+                    dimensions: [1.5, 0.05, 1.2],
+                    position: [0, 0.09, 0.65],
+                    rotation: [0, 0, 0],
+                    material: "tarp"
+                },
+                reason: "Emergency tarp preview"
+            }
+        ],
+        visualization_notes: "Emergency tarp covering part of the roof"
+    }
+
+};
+document.querySelectorAll("[data-repair]").forEach(button => {
+
+    button.addEventListener("click", () => {
+
+        const repairType = button.dataset.repair;
+
+        // Remove previous repair previews.
+        for (const anchor of Object.values(currentHouse.userData.anchors)) {
+            const group = anchor.getObjectByName("__aashray_repairs");
+
+            if (group) {
+                anchor.remove(group);
+            }
+        }
+
+        if (repairType === "none") {
+            console.log("Showing original house");
+            return;
+        }
+
+        const repairPlan = repairPreviews[repairType];
+
+        if (!repairPlan) {
+            console.warn("Unknown repair type:", repairType);
+            return;
+        }
+
+        const createdObjects = applyGeometryPlan(
+            currentHouse,
+            repairPlan
+        );
+
+        setRepairsVisible(true);
+
+        showingAfter = true;
+
+        console.log(`${repairType} preview objects:`, createdObjects);
+
+    });
+
+});
