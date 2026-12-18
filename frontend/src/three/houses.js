@@ -1,3 +1,4 @@
+
 import * as THREE from "three";
 
 import { materials as M } from "./materials.js";
@@ -10,41 +11,63 @@ import {
 } from "./geometry.js";
 
 
+function createComponent(parent, name) {
+    const group = new THREE.Group();
+    group.name = name;
+    parent.add(group);
+    return group;
+}
+
+
+// ==========================================
+// TIN SHEET HOUSE
+// ==========================================
+
 export function tinHouse(model) {
 
+    const walls = createComponent(model, "walls");
+    const supports = createComponent(model, "woodenFrame");
+    const door = createComponent(model, "door");
+
+    const frontRoof = slope(model, 1);
+    frontRoof.name = "frontRoof";
+
+    const backRoof = slope(model, -1);
+    backRoof.name = "backRoof";
+
+    const roofSupports = createComponent(model, "roofSupports");
+    const ridgeCaps = createComponent(model, "ridgeCaps");
+
     // Front and back walls
-    bx(3.8, 1.7, 0.14, M.mud, [0, 0.85, 1.1], model);
-    bx(3.8, 1.7, 0.14, M.mud, [0, 0.85, -1.1], model);
+    bx(3.8, 1.7, 0.14, M.mud, [0, 0.85, 1.1], walls);
+    bx(3.8, 1.7, 0.14, M.mud, [0, 0.85, -1.1], walls);
 
     // Side walls and wooden supports
     for (const x of [-1.83, 1.83]) {
 
-        bx(0.14, 1.7, 2.2, M.mud, [x, 0.85, 0], model);
+        bx(0.14, 1.7, 2.2, M.mud, [x, 0.85, 0], walls);
 
-        beam([x, 1.75, 1.35], [x, 2.9, 0], 0.11, M.wood, model);
+        beam([x, 1.75, 1.35], [x, 2.9, 0], 0.11, M.wood, supports);
 
-        beam([x, 1.75, -1.35], [x, 2.9, 0], 0.11, M.wood, model);
+        beam([x, 1.75, -1.35], [x, 2.9, 0], 0.11, M.wood, supports);
 
-        beam([x, 1.75, -1.3], [x, 1.75, 1.3], 0.11, M.wood, model);
+        beam([x, 1.75, -1.3], [x, 1.75, 1.3], 0.11, M.wood, supports);
 
-        beam([x, 1.75, 0], [x, 2.9, 0], 0.1, M.wood, model);
+        beam([x, 1.75, 0], [x, 2.9, 0], 0.1, M.wood, supports);
     }
 
     // Door
-    bx(0.72, 1.25, 0.04, M.dark, [0.55, 0.63, 1.19], model);
+    bx(0.72, 1.25, 0.04, M.dark, [0.55, 0.63, 1.19], door);
 
     // Horizontal roof supports
     for (const z of [-0.95, 0, 0.95]) {
 
         const y = 2.95 - Math.abs(z) * 0.57 - 0.11;
 
-        beam([-2.1, y, z], [2.1, y, z], 0.09, M.wood, model);
+        beam([-2.1, y, z], [2.1, y, z], 0.09, M.wood, roofSupports);
     }
 
-    // Roof slopes
-    const front = slope(model, 1);
-    const back = slope(model, -1);
-
+    // Roof sheets
     const L = 1.75;
     const W = 0.72;
 
@@ -53,20 +76,36 @@ export function tinHouse(model) {
         const x = -2.16 + i * W;
 
         const material = i % 2 ? M.rust : M.tin;
-
         const lift = i % 2 * 0.012;
 
-        // Back roof
-        sheet(back, material, x, x + W + 0.04, 0, L, lift);
-
-        // Front roof
-        sheet(front, material, x, x + W + 0.04, 0, L, lift);
+        sheet(backRoof, material, x, x + W + 0.04, 0, L, lift);
+        sheet(frontRoof, material, x, x + W + 0.04, 0, L, lift);
     }
 
     // Roof ridge caps
-    bx(4.4, 0.05, 0.26, M.tin, [0, 3.01, 0.1], model, [0.52, 0, 0]);
+    bx(4.4, 0.05, 0.26, M.tin, [0, 3.01, 0.1], ridgeCaps, [0.52, 0, 0]);
 
-    bx(4.4, 0.05, 0.26, M.tin, [0, 3.01, -0.1], model, [-0.52, 0, 0]);
+    bx(4.4, 0.05, 0.26, M.tin, [0, 3.01, -0.1], ridgeCaps, [-0.52, 0, 0]);
+
+    // Component registry
+    model.userData.components = {
+        walls,
+        woodenFrame: supports,
+        door,
+        roofSupports,
+        ridgeCaps,
+        frontRoof,
+        backRoof
+    };
+
+    // Named attachment points
+    model.userData.anchors = {
+        frontRoof,
+        backRoof,
+        walls,
+        woodenFrame: supports,
+        door
+    };
 }
 
 
@@ -90,26 +129,39 @@ function slope(model, sign) {
 
 
 
+// ==========================================
+// PLASTIC SHEET SHELTER
+// ==========================================
+
 export function plasticHouse(model) {
+
     const halfWidth = 1.35;
     const height = 2.3;
     const halfDepth = 1.1;
     const beamThickness = 0.09;
 
-    // Exact slope length and angle from the beam geometry
-    const slopeLength = Math.hypot(halfWidth, height); // ~2.667
-    const slopeAngle = Math.atan2(halfWidth, height);  // ~0.53 rad
-    const depth = halfDepth * 2;                       // 2.2
+    const frame = createComponent(model, "woodenFrame");
+
+    const leftSide = createComponent(model, "leftSidePanel");
+    const rightSide = createComponent(model, "rightSidePanel");
+
+    const frontPanel = createComponent(model, "frontPanel");
+    const backPanel = createComponent(model, "backPanel");
+
+    const slopeLength = Math.hypot(halfWidth, height);
+    const slopeAngle = Math.atan2(halfWidth, height);
+    const depth = halfDepth * 2;
 
     // Four corner supports
     for (const x of [-halfWidth, halfWidth]) {
         for (const z of [-halfDepth, halfDepth]) {
+
             beam(
                 [x, 0, z],
                 [0, height, z],
                 beamThickness,
                 M.wood,
-                model
+                frame
             );
         }
     }
@@ -120,25 +172,29 @@ export function plasticHouse(model) {
         [0, height, halfDepth],
         beamThickness,
         M.wood,
-        model
+        frame
     );
 
-    // Side plastic sheets (aligned flush with the sloped beams)
-    const offset = 0.05; // Slight outward nudge to prevent z-fighting with the wood
+    // Side plastic sheets
+    const offset = 0.05;
+
     for (const sign of [-1, 1]) {
-        const side = new THREE.Group();
+
+        const side = sign < 0 ? leftSide : rightSide;
+
         side.position.set(
             sign * (halfWidth / 2 + Math.cos(slopeAngle) * offset),
             height / 2 + Math.sin(slopeAngle) * offset,
             0
         );
+
         side.rotation.z = sign * slopeAngle;
-        model.add(side);
 
         const panel = new THREE.Mesh(
             new THREE.PlaneGeometry(depth, slopeLength, 20, 20),
             M.plastic
         );
+
         panel.rotation.y = Math.PI / 2;
         panel.castShadow = true;
         panel.receiveShadow = true;
@@ -146,8 +202,9 @@ export function plasticHouse(model) {
         side.add(panel);
     }
 
-    // Triangular front and back coverings matching the A-frame
+    // Triangular front and back coverings
     const triangleShape = new THREE.Shape();
+
     triangleShape.moveTo(-halfWidth, 0);
     triangleShape.lineTo(halfWidth, 0);
     triangleShape.lineTo(0, height);
@@ -157,30 +214,60 @@ export function plasticHouse(model) {
 
     // Front covering
     const front = new THREE.Mesh(endGeo, M.plastic);
+
     front.position.set(0, 0, halfDepth);
     front.castShadow = true;
     front.receiveShadow = true;
-    model.add(front);
+
+    frontPanel.add(front);
 
     // Back covering
     const back = new THREE.Mesh(endGeo, M.plastic);
+
     back.position.set(0, 0, -halfDepth);
     back.rotation.y = Math.PI;
     back.castShadow = true;
     back.receiveShadow = true;
-    model.add(back);
+
+    backPanel.add(back);
+
+    model.userData.components = {
+        woodenFrame: frame,
+        leftSidePanel: leftSide,
+        rightSidePanel: rightSide,
+        frontPanel,
+        backPanel
+    };
+
+    model.userData.anchors = {
+        woodenFrame: frame,
+        leftSidePanel: leftSide,
+        rightSidePanel: rightSide,
+        frontPanel,
+        backPanel
+    };
 }
 
 
 
+// ==========================================
+// TRADITIONAL MUD HOUSE
+// ==========================================
+
 export function mudHouse(model) {
+
+    const mudWall = createComponent(model, "mudWall");
+    const thatchedRoof = createComponent(model, "thatchedRoof");
+    const woodenFrame = createComponent(model, "woodenFrame");
+    const door = createComponent(model, "door");
+    const window = createComponent(model, "window");
 
     // Cylindrical mud walls
     add(
         new THREE.CylinderGeometry(1.45, 1.55, 1.7, 48),
         M.mud,
         [0, 0.85, 0],
-        model
+        mudWall
     );
 
     // Thatched roof
@@ -188,7 +275,7 @@ export function mudHouse(model) {
         new THREE.ConeGeometry(2.05, 1.35, 48, 1, true),
         M.straw,
         [0, 2.3, 0],
-        model
+        thatchedRoof
     );
 
     // Wooden roof supports
@@ -205,16 +292,19 @@ export function mudHouse(model) {
             ],
             0.03,
             M.dung,
-            model
+            woodenFrame
         );
     }
 
-    // Black material for door & window
-    const blackMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.9 });
+    const blackMat = new THREE.MeshStandardMaterial({
+        color: 0x111111,
+        roughness: 0.9
+    });
 
-    // Door position and orientation
+    // Door
     const doorAngle = -0.45;
     const doorRadius = 1.53;
+
     const doorX = Math.sin(doorAngle) * doorRadius;
     const doorZ = Math.cos(doorAngle) * doorRadius;
 
@@ -223,12 +313,13 @@ export function mudHouse(model) {
         0.76, 1.3, 0.12,
         M.wood,
         [doorX, 0.65, doorZ],
-        model,
+        door,
         [0, doorAngle, 0]
     );
 
-    // Door panel (pushed outward along the door's normal)
+    // Door panel
     const doorPanelOffset = 0.05;
+
     bx(
         0.58, 1.12, 0.04,
         blackMat,
@@ -237,13 +328,14 @@ export function mudHouse(model) {
             0.58,
             doorZ + Math.cos(doorAngle) * doorPanelOffset
         ],
-        model,
+        door,
         [0, doorAngle, 0]
     );
 
-    // Window position
+    // Window
     const windowAngle = 1.05;
     const windowRadius = 1.53;
+
     const windowX = Math.sin(windowAngle) * windowRadius;
     const windowZ = Math.cos(windowAngle) * windowRadius;
 
@@ -252,12 +344,13 @@ export function mudHouse(model) {
         0.75, 0.65, 0.12,
         M.wood,
         [windowX, 1.12, windowZ],
-        model,
+        window,
         [0, windowAngle, 0]
     );
 
-    // Window opening / black interior (pushed outward along the window's normal)
+    // Window opening
     const windowPanelOffset = 0.05;
+
     bx(
         0.57, 0.47, 0.04,
         blackMat,
@@ -266,12 +359,13 @@ export function mudHouse(model) {
             1.12,
             windowZ + Math.cos(windowAngle) * windowPanelOffset
         ],
-        model,
+        window,
         [0, windowAngle, 0]
     );
 
-    // Window crossbars (pushed further outward so they sit in front of the black opening)
+    // Window crossbars
     const crossbarOffset = 0.075;
+
     bx(
         0.035, 0.47, 0.025,
         M.wood,
@@ -280,7 +374,7 @@ export function mudHouse(model) {
             1.12,
             windowZ + Math.cos(windowAngle) * crossbarOffset
         ],
-        model,
+        window,
         [0, windowAngle, 0]
     );
 
@@ -292,7 +386,23 @@ export function mudHouse(model) {
             1.12,
             windowZ + Math.cos(windowAngle) * crossbarOffset
         ],
-        model,
+        window,
         [0, windowAngle, 0]
     );
+
+    model.userData.components = {
+        mudWall,
+        thatchedRoof,
+        woodenFrame,
+        door,
+        window
+    };
+
+    model.userData.anchors = {
+        mudWall,
+        thatchedRoof,
+        woodenFrame,
+        door,
+        window
+    };
 }

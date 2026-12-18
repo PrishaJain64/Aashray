@@ -2,7 +2,17 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { createHouse } from "./three/houseLoader.js";
+import {
+    addTinRoofPatch,
+    addRoofSealant,
+    addEmergencyTarp
+} from "./three/repairs.js";
 import "./style.css";
+import { getHouseMetadata } from "./three/houseMetadata.js";
+
+console.log(getHouseMetadata("tin"));
+console.log(getHouseMetadata("plastic"));
+console.log(getHouseMetadata("mud"));
 
 const viewer = document.getElementById("viewer");
 
@@ -47,6 +57,9 @@ ground.receiveShadow = true;
 scene.add(ground);
 
 let currentHouse;
+let currentRepair = null;
+let selectedRepair = "patch";
+let showingAfter = true;
 
 function loadHouse(type) {
 
@@ -54,18 +67,90 @@ function loadHouse(type) {
         scene.remove(currentHouse);
     }
 
-    currentHouse = createHouse(type);
+    const houseData = createHouse(type);
+
+    currentHouse = houseData.model;
+
+    const currentMetadata = houseData.metadata;
 
     scene.add(currentHouse);
 
+    console.log("Selected house:", currentMetadata);
+
     controls.target.set(0, 1.4, 0);
     controls.update();
+}
+function applyRepair(type) {
+
+    selectedRepair = type;
+
+    // Remove the previous repair
+    if (currentRepair) {
+        currentRepair.parent.remove(currentRepair);
+        currentRepair = null;
+    }
+
+    // Only tin houses currently support these repairs
+    if (!currentHouse || !currentHouse.userData.anchors) {
+        return;
+    }
+
+    if (type === "patch") {
+        currentRepair = addTinRoofPatch(
+            currentHouse, "front", 0, 0.8
+        );
+    }
+
+    else if (type === "sealant") {
+        currentRepair = addRoofSealant(
+            currentHouse, "front", 0, 0.8
+        );
+    }
+
+    else if (type === "tarp") {
+        currentRepair = addEmergencyTarp(
+            currentHouse, "front", 0, 0.8
+        );
+    }
+
+    if (currentRepair) {
+    currentRepair.visible = showingAfter;
+}
+}
+function showComparison(showAfter) {
+
+    showingAfter = showAfter;
+
+    if (currentRepair) {
+        currentRepair.visible = showAfter;
+    }
+
 }
 
 document.querySelectorAll("[data-house]").forEach(button => {
     button.addEventListener("click", () => {
         loadHouse(button.dataset.house);
     });
+});
+document.querySelectorAll("[data-repair]").forEach(button => {
+
+    button.addEventListener("click", () => {
+
+        if (!currentHouse || !currentHouse.userData.anchors) {
+            return;
+        }
+
+        applyRepair(button.dataset.repair);
+    });
+
+});
+
+document.getElementById("beforeBtn").addEventListener("click", () => {
+    showComparison(false);
+});
+
+document.getElementById("afterBtn").addEventListener("click", () => {
+    showComparison(true);
 });
 
 loadHouse("tin");
@@ -85,5 +170,6 @@ function animate() {
     controls.update();
     renderer.render(scene, camera);
 }
-
+console.log(currentHouse.userData.components);
+console.log(currentHouse.userData.anchors);
 animate();

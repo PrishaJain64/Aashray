@@ -7,6 +7,8 @@ import {
     mudHouse
 } from "./houses.js";
 
+import { getHouseMetadata } from "./houseMetadata.js";
+
 const HOUSE_MODELS = {
     tin: tinHouse,
     plastic: plasticHouse,
@@ -15,15 +17,22 @@ const HOUSE_MODELS = {
 
 export function createHouse(type) {
 
-    const model = new THREE.Group();
-
     const buildHouse = HOUSE_MODELS[type];
 
     if (!buildHouse) {
         throw new Error(`Unknown house type: ${type}`);
     }
 
+    const model = new THREE.Group();
+
+    // Build the original 3D house
     buildHouse(model);
 
-    return model;
+    // Retrieve its metadata
+    const metadata = getHouseMetadata(type);
+
+    return {
+        model,
+        metadata
+    };
 }
