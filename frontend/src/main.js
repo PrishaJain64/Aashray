@@ -5,6 +5,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { createHouse } from "./three/houseLoader.js";
 import { applyGeometryPlan } from "./three/repairs.js";
 import { getHouseMetadata } from "./three/houseMetadata.js";
+import { applyRoofDamage,clearRoofDamage } from "./three/houses.js";
 
 import "./style.css";
 
@@ -115,7 +116,25 @@ function setRepairsVisible(visible) {
         }
     }
 }
+function setDamageVisible(visible) {
 
+    if (!currentHouse || !currentHouse.userData.anchors) {
+        return;
+    }
+
+    const anchors = currentHouse.userData.anchors;
+
+    for (const anchor of Object.values(anchors)) {
+
+        const damageGroup = anchor.getObjectByName(
+            "__aashray_damage"
+        );
+
+        if (damageGroup) {
+            damageGroup.visible = visible;
+        }
+    }
+}
 // ------------------------------------
 // GENERATE AI GEOMETRY
 // ------------------------------------
@@ -165,7 +184,25 @@ async function generateAIRepair(analysis, repairPlan) {
 
     // Remove the previous AI repair visualization.
     setRepairsVisible(false);
+    clearRoofDamage(currentHouse);
 
+
+    // Find the AI-selected roof component and position.
+const damageModification = result.geometry_plan.modifications.find(
+        (modification) =>
+            ["frontRoof", "backRoof"].includes(modification.component) &&
+            modification.geometry
+    );
+
+    if (damageModification) {
+        applyRoofDamage(
+            currentHouse,
+            damageModification.component,
+            damageModification.geometry.position
+        );
+    }
+
+    // Apply the repair geometry separately.
     const createdObjects = applyGeometryPlan(
         currentHouse,
         result.geometry_plan
@@ -268,6 +305,9 @@ window.displayRepairPlan = function (geometryPlan) {
         loadHouse(geometryPlan.house_type);
     }
 
+    // Clear previous damage.
+    clearRoofDamage(currentHouse);
+
     // Clear previous generated repairs.
     for (const anchor of Object.values(currentHouse.userData.anchors)) {
         const group = anchor.getObjectByName("__aashray_repairs");
@@ -277,6 +317,22 @@ window.displayRepairPlan = function (geometryPlan) {
         }
     }
 
+    // Generate damage using the AI-selected position.
+    const damageModification = geometryPlan.modifications.find(
+        (modification) =>
+            ["frontRoof", "backRoof"].includes(modification.component) &&
+            modification.geometry
+    );
+
+    if (damageModification) {
+        applyRoofDamage(
+            currentHouse,
+            damageModification.component,
+            damageModification.geometry.position
+        );
+    }
+
+    // Apply repair geometry separately.
     const createdObjects = applyGeometryPlan(
         currentHouse,
         geometryPlan
@@ -303,7 +359,7 @@ const repairPreviews = {
             geometry: {
                 type: "box",
                 dimensions: [0.65, 0.025, 0.55],
-                position: [0, 0.06, 0.8],
+                position: [0.38, 0.06, 0.8],
                 rotation: [0, 0, 0],
                 material: "new"
             },
@@ -322,7 +378,7 @@ const repairPreviews = {
             geometry: {
                 type: "box",
                 dimensions: [0.8, 0.12, 0.8],
-                position: [0, 0.07, 0.8],
+                position: [0.38, 0.07, 0.8],
                 rotation: [0, 0, 0],
                 material: "tape"
             },
@@ -359,6 +415,8 @@ document.querySelectorAll("[data-repair]").forEach(button => {
         const repairType = button.dataset.repair;
 
         // Remove previous repair previews.
+        setRepairsVisible(false);
+
         for (const anchor of Object.values(currentHouse.userData.anchors)) {
             const group = anchor.getObjectByName("__aashray_repairs");
 
@@ -368,6 +426,9 @@ document.querySelectorAll("[data-repair]").forEach(button => {
         }
 
         if (repairType === "none") {
+            showingAfter = false;
+            setRepairsVisible(false);
+
             console.log("Showing original house");
             return;
         }
@@ -384,9 +445,8 @@ document.querySelectorAll("[data-repair]").forEach(button => {
             repairPlan
         );
 
-        setRepairsVisible(true);
-
         showingAfter = true;
+        setRepairsVisible(true);
 
         console.log(`${repairType} preview objects:`, createdObjects);
 

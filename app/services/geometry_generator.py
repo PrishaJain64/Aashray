@@ -105,6 +105,29 @@ For custom_mesh, provide vertices and faces.
 
 POSITION AND ROTATION:
 
+All positions MUST use component-local coordinates.
+
+TIN ROOF COORDINATES (frontRoof and backRoof):
+
+- X: minimum -2.2, maximum 2.2
+- Y: minimum -0.15, maximum 0.15
+- Z: minimum 0, maximum 1.75
+
+These limits apply independently to BOTH frontRoof and backRoof.
+
+IMPORTANT:
+- Never use world coordinates.
+- Never place geometry outside these coordinate limits.
+- The Y coordinate must remain close to the roof surface.
+- Use the same component and position for related repair geometry.
+- Select frontRoof or backRoof according to the damaged surface.
+- Do not automatically select frontRoof.
+- For backRoof, use coordinates relative to the backRoof anchor.
+- If the damaged surface cannot be identified confidently,
+  do not invent a precise location.
+
+GENERAL RULES:
+
 - Position must contain exactly 3 numbers.
 - Rotation must contain exactly 3 numbers in radians.
 - Dimensions must contain exactly 3 positive numbers.
@@ -115,6 +138,25 @@ It must not imply that the repair has been professionally certified
 or is structurally safe.
 
 Return only a valid JSON object matching GeometryRepairPlan.
+ROOF SHEET ALIGNMENT:
+
+The roof consists of six individual sheets.
+
+For the X coordinate, choose one of these sheet centre positions:
+- -1.78
+- -1.06
+- -0.34
+- 0.38
+- 1.10
+- 1.82
+
+Choose the sheet centre that best corresponds to the
+damage location.
+
+Do not place damage on the boundary between sheets.
+
+The selected X coordinate must be used consistently
+for both damage-related and repair geometry.
 """
 
 

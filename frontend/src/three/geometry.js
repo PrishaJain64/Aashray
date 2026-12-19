@@ -96,3 +96,84 @@ export function sheet(
         parent
     );
 }
+
+
+export function damagedSheet(
+    parent,
+    material,
+    x0,
+    x1,
+    v0,
+    v1,
+    lift = 0,
+    damagePosition = [0, 0.8],
+    holeWidth = 0.35,
+    holeHeight = 0.35
+) {
+    const width = x1 - x0;
+    const height = v1 - v0;
+
+    const centerX = (x0 + x1) / 2;
+    const centerZ = (v0 + v1) / 2;
+
+    // Convert AI roof-local coordinates into sheet-local coordinates.
+    const holeX = damagePosition[0] - centerX;
+    const holeZ = damagePosition[1] - centerZ;
+
+    const shape = new THREE.Shape();
+
+    shape.moveTo(-width / 2, -height / 2);
+    shape.lineTo(width / 2, -height / 2);
+    shape.lineTo(width / 2, height / 2);
+    shape.lineTo(-width / 2, height / 2);
+    shape.closePath();
+
+    // Create an irregular opening at the AI-selected position.
+    const hole = new THREE.Path();
+
+    const points = [
+        [-0.5, -0.25],
+        [-0.2, -0.5],
+        [0.25, -0.4],
+        [0.5, -0.1],
+        [0.35, 0.25],
+        [0.1, 0.5],
+        [-0.3, 0.4],
+        [-0.5, 0.1]
+    ];
+
+    points.forEach(([px, pz], index) => {
+        const x = holeX + px * holeWidth;
+        const z = holeZ + pz * holeHeight;
+
+        if (index === 0) {
+            hole.moveTo(x, z);
+        } else {
+            hole.lineTo(x, z);
+        }
+    });
+
+    hole.closePath();
+    shape.holes.push(hole);
+
+    const geometry = new THREE.ShapeGeometry(shape, 12);
+    geometry.rotateX(-Math.PI / 2);
+
+    const positions = geometry.attributes.position;
+
+    for (let i = 0; i < positions.count; i++) {
+        const x = positions.getX(i) + centerX;
+        const z = positions.getZ(i) + centerZ;
+
+        positions.setXYZ(
+            i,
+            x,
+            lift + Math.sin(x * Math.PI * 2 / 0.22) * 0.032,
+            z
+        );
+    }
+
+    geometry.computeVertexNormals();
+
+    return add(geometry, material, [0, 0, 0], parent);
+}

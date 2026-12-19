@@ -7,7 +7,8 @@ import {
     add,
     bx,
     beam,
-    sheet
+    sheet,
+    damagedSheet
 } from "./geometry.js";
 
 
@@ -72,15 +73,38 @@ export function tinHouse(model) {
     const W = 0.72;
 
     for (let i = 0; i < 6; i++) {
-
         const x = -2.16 + i * W;
 
         const material = i % 2 ? M.rust : M.tin;
         const lift = i % 2 * 0.012;
 
-        sheet(backRoof, material, x, x + W + 0.04, 0, L, lift);
-        sheet(frontRoof, material, x, x + W + 0.04, 0, L, lift);
+        const backSheet = sheet(
+            backRoof, material, x, x + W + 0.04, 0, L, lift
+        );
+
+        backSheet.userData = {
+            roofSheet: true,
+            x0: x,
+            x1: x + W + 0.04,
+            z0: 0,
+            z1: L,
+            lift
+        };
+
+        const frontSheet = sheet(
+            frontRoof, material, x, x + W + 0.04, 0, L, lift
+        );
+
+        frontSheet.userData = {
+            roofSheet: true,
+            x0: x,
+            x1: x + W + 0.04,
+            z0: 0,
+            z1: L,
+            lift
+        };
     }
+
 
     // Roof ridge caps
     bx(4.4, 0.05, 0.26, M.tin, [0, 3.01, 0.1], ridgeCaps, [0.52, 0, 0]);
@@ -106,8 +130,8 @@ export function tinHouse(model) {
         woodenFrame: supports,
         door
     };
-}
 
+}
 
 // Creates a sloped roof group
 function slope(model, sign) {
@@ -405,4 +429,86 @@ export function mudHouse(model) {
         door,
         window
     };
+}
+export function applyRoofDamage(model, component, position) {
+    const anchor = model.userData.anchors[component];
+
+    if (!anchor) {
+        throw new Error(`Roof component not found: ${component}`);
+    }
+
+    const damageX = position[0];
+    const damageZ = position[2];
+
+    const targetSheet = anchor.children.find((child) => {
+        if (!child.userData.roofSheet) return false;
+
+        const centerX = (child.userData.x0 + child.userData.x1) / 2;
+
+        return Math.abs(centerX - damageX) < 0.15;
+    });
+
+    if (!targetSheet) {
+        throw new Error("Could not find the roof sheet at the AI-selected position");
+    }
+
+    const data = targetSheet.userData;
+
+    const damagedMesh = damagedSheet(
+        anchor,
+        targetSheet.material,
+        data.x0,
+        data.x1,
+        data.z0,
+        data.z1,
+        data.lift,
+        [damageX, damageZ],
+        0.35,
+        0.35
+    );
+
+    damagedMesh.userData = {
+        ...data,
+        roofSheet: true,
+        isAashrayDamage: true
+    };
+
+    anchor.remove(targetSheet);
+    targetSheet.geometry.dispose();
+
+    return damagedMesh;
+}
+
+export function clearRoofDamage(model) {
+    for (const component of ["frontRoof", "backRoof"]) {
+        const anchor = model.userData.anchors[component];
+
+        if (!anchor) continue;
+
+        const damagedSheets = anchor.children.filter(
+            (child) => child.userData.isAashrayDamage
+        );
+
+        for (const damagedMesh of damagedSheets) {
+            const data = damagedMesh.userData;
+
+            anchor.remove(damagedMesh);
+            damagedMesh.geometry.dispose();
+
+            const originalSheet = sheet(
+                anchor,
+                damagedMesh.material,
+                data.x0,
+                data.x1,
+                data.z0,
+                data.z1,
+                data.lift
+            );
+
+            originalSheet.userData = {
+                ...data,
+                isAashrayDamage: false
+            };
+        }
+    }
 }
