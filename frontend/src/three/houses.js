@@ -158,6 +158,11 @@ function slope(model, sign) {
 // PLASTIC SHEET SHELTER
 // ==========================================
 
+
+// ==========================================
+// PLASTIC SHEET SHELTER
+// ==========================================
+
 export function plasticHouse(model) {
 
     const halfWidth = 1.35;
@@ -220,6 +225,8 @@ export function plasticHouse(model) {
             M.plastic
         );
 
+        panel.userData.plasticPanel = "side";
+
         panel.rotation.y = Math.PI / 2;
         panel.castShadow = true;
         panel.receiveShadow = true;
@@ -240,6 +247,8 @@ export function plasticHouse(model) {
     // Front covering
     const front = new THREE.Mesh(endGeo, M.plastic);
 
+    front.userData.plasticPanel = "front";
+
     front.position.set(0, 0, halfDepth);
     front.castShadow = true;
     front.receiveShadow = true;
@@ -248,6 +257,8 @@ export function plasticHouse(model) {
 
     // Back covering
     const back = new THREE.Mesh(endGeo, M.plastic);
+
+    back.userData.plasticPanel = "back";
 
     back.position.set(0, 0, -halfDepth);
     back.rotation.y = Math.PI;
@@ -272,6 +283,7 @@ export function plasticHouse(model) {
         backPanel
     };
 }
+
 
 
 

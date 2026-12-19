@@ -226,16 +226,65 @@ For tin house walls:
 - Do not create a large hole or replace the entire wall.
 
 
+
 2. PLASTIC SHEET HOUSE — TORN PLASTIC
 
 - Select the correct component:
   frontPanel, backPanel, leftSidePanel or rightSidePanel.
+
 - Generate original damage with target="damage".
-- Represent a localized tear using an irregular dark opening or damaged edge.
-- Use a plane or custom_mesh.
-- Keep the tear within the panel boundaries.
-- Do not cover the entire panel.
-- Preserve the remaining plastic panel.
+- Represent a localized tear using an irregular dark opening,
+  a jagged tear, or a partially detached plastic edge.
+- Use custom_mesh for irregular tear shapes, or plane for
+  simpler localized damage.
+- Keep the tear within the selected panel boundaries.
+- Do not cover or replace the entire panel.
+- Preserve all undamaged plastic and wooden frame geometry.
+
+PANEL GEOMETRY AND POSITIONING:
+
+1. FRONT PANEL:
+   - Component: frontPanel.
+   - Triangular panel width: 2.7.
+   - Height: 2.3.
+   - Surface lies in the XY plane.
+   - Surface position: z = 1.1.
+   - Keep the tear inside the triangular boundary.
+
+2. BACK PANEL:
+   - Component: backPanel.
+   - Triangular panel width: 2.7.
+   - Height: 2.3.
+   - Surface position: z = -1.1.
+   - The panel is rotated 180 degrees around the Y axis.
+   - Keep the tear inside the triangular boundary.
+
+3. LEFT SIDE PANEL:
+   - Component: leftSidePanel.
+   - Panel dimensions: approximately 2.2 × 2.667.
+   - The panel is rotated around the Z axis by the negative slope angle.
+   - Its plastic surface is oriented using a 90-degree Y rotation.
+   - Keep the tear within the rectangular sloping panel.
+
+4. RIGHT SIDE PANEL:
+   - Component: rightSidePanel.
+   - Panel dimensions: approximately 2.2 × 2.667.
+   - The panel is rotated around the Z axis by the positive slope angle.
+   - Its plastic surface is oriented using a 90-degree Y rotation.
+   - Keep the tear within the rectangular sloping panel.
+
+DAMAGE APPEARANCE:
+
+- Make the tear visibly irregular, not a perfect rectangle.
+- Use a dark material to represent the opening.
+- For a partially detached sheet, small irregular plastic
+  fragments may be added near the tear.
+- Position all damage geometry in the selected component's
+  local coordinate system.
+- Match the orientation of the original plastic surface.
+- Do not damage the wooden frame unless explicitly supported
+  by the analysis.
+
 
 
 3. MUD HOUSE — BROKEN THATCHED ROOF
@@ -312,6 +361,98 @@ Every modification MUST contain:
 The target must be either "damage" or "repair".
 
 Do not include Markdown, explanations, or code fences.
+
+
+
+STRICT OUTPUT REQUIREMENTS:
+
+Return exactly one JSON object.
+
+The top-level object MUST contain:
+- house_type
+- visualization_notes
+- modifications
+
+house_type must be one of:
+- tin
+- plastic
+- mud
+
+Every modification MUST contain:
+- component
+- target
+- operation
+- geometry
+- reason
+
+The geometry object MUST contain:
+- type
+- position
+- rotation
+- material
+
+Geometry rules:
+- material MUST be a plain string.
+- Never return material objects.
+- position MUST contain exactly 3 numbers.
+- rotation MUST contain exactly 3 numbers.
+- dimensions MUST match the selected geometry type.
+- Use positive dimensions.
+- Use only supported material names:
+  wood, mud, tin, rust, new, tape, tarp, plastic, straw, dung, dark, screw.
+
+PLASTIC HOUSE EXAMPLE:
+
+For a puncture on the front-left section of a plastic shelter,
+generate a damage modification on frontPanel and a separate
+repair modification on frontPanel.
+
+Use this structure as a reference:
+
+
+{{
+  "house_type": "plastic",
+  "visualization_notes": "A localized puncture on the front plastic panel with a protective patch shown in the repaired state.",
+  "modifications": [
+    {{
+      "component": "frontPanel",
+      "target": "damage",
+      "operation": "add_geometry",
+      "geometry": {{
+        "type": "plane",
+        "dimensions": [0.4, 0.4, 0.01],
+        "position": [-0.45, 0.9, 0],
+        "rotation": [0, 0, 0],
+        "material": "dark"
+      }},
+      "reason": "Visualize the original puncture."
+    }},
+    {{
+      "component": "frontPanel",
+      "target": "repair",
+      "operation": "add_geometry",
+      "geometry": {{
+        "type": "plane",
+        "dimensions": [0.65, 0.65, 0.01],
+        "position": [-0.45, 0.9, 0],
+        "rotation": [0, 0, 0],
+        "material": "plastic"
+      }},
+      "reason": "Visualize a plastic patch covering the puncture."
+    }}
+  ]
+}}
+
+
+IMPORTANT:
+- The example is illustrative, not a fixed output.
+- Select the component using the actual damage surface.
+- Do not copy example coordinates blindly.
+- Never use custom Three.js material properties.
+- Never omit required top-level fields.
+- Never omit the reason field.
+- Never return Markdown or explanations outside the JSON.
+
 
 """
 

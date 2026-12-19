@@ -46,11 +46,37 @@ export const materials = {
         roughness: 0.8
     }),
 
+    
+    // Original plastic sheet
     plastic: new THREE.MeshStandardMaterial({
         color: 0x4d86bd,
-        roughness: 0.8,
+        roughness: 0.55,
+        metalness: 0,
+        transparent: true,
+        opacity: 0.55,
+        depthWrite: false,
         side: THREE.DoubleSide
     }),
+
+    // Damaged plastic edges
+    tornPlastic: new THREE.MeshStandardMaterial({
+        color: 0x71858a,
+        roughness: 0.8,
+        transparent: true,
+        opacity: 0.8,
+        side: THREE.DoubleSide
+    }),
+
+    // Lighter replacement plastic patch
+    repairPlastic: new THREE.MeshStandardMaterial({
+        color: 0xf4f7ed,
+        roughness: 0.5,
+        transparent: true,
+        opacity: 0.75,
+        depthWrite: false,
+        side: THREE.DoubleSide
+    }),
+
 
     banner: new THREE.MeshStandardMaterial({
         color: 0xd9b44a,

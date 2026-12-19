@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { materials as M } from "./materials.js";
 import { crack } from "./geometry.js";
 
+
 // Create Three.js geometry from AI-generated geometry data.
 function createGeometry(data) {
 
@@ -18,10 +19,13 @@ function createGeometry(data) {
             );
 
         case "plane":
+            // Width along X, height along Y,
+            // thickness along Z.
+            // This keeps the patch flat against XY plastic panels.
             return new THREE.BoxGeometry(
                 dimensions[0],
-                dimensions[2],
-                dimensions[1]
+                dimensions[1],
+                dimensions[2]
             );
 
         case "cylinder":
@@ -96,6 +100,113 @@ function createMaterial(materialName) {
 }
 
 
+
+
+function createPlasticTear(panel, data) {
+
+    const panelType = panel.userData.plasticPanel;
+
+    const isSide = panelType === "side";
+
+    const width = isSide ? 2.2 : 2.7;
+    const height = isSide
+        ? Math.hypot(1.35, 2.3)
+        : 2.3;
+
+    const shape = new THREE.Shape();
+
+    // Recreate the original panel outline.
+    if (isSide) {
+
+        shape.moveTo(-width / 2, -height / 2);
+        shape.lineTo(width / 2, -height / 2);
+        shape.lineTo(width / 2, height / 2);
+        shape.lineTo(-width / 2, height / 2);
+        shape.closePath();
+
+    } else {
+
+        shape.moveTo(-1.35, 0);
+        shape.lineTo(1.35, 0);
+        shape.lineTo(0, 2.3);
+        shape.closePath();
+    }
+
+    // Convert AI-selected position into panel-local coordinates.
+    const localPosition = new THREE.Vector3(...data.position);
+
+    localPosition.sub(panel.position);
+
+    const inverseRotation = new THREE.Quaternion()
+        .setFromEuler(panel.rotation)
+        .invert();
+
+    localPosition.applyQuaternion(inverseRotation);
+
+    const holeWidth = Math.max(
+        0.25,
+        Math.min(Math.abs(data.dimensions?.[0] || 0.4), 0.7)
+    );
+
+    const holeHeight = Math.max(
+        0.25,
+        Math.min(Math.abs(data.dimensions?.[1] || 0.4), 0.7)
+    );
+
+    // Create irregular opening.
+    const hole = new THREE.Path();
+
+    const points = [
+        [-0.5, -0.25],
+        [-0.2, -0.5],
+        [0.25, -0.4],
+        [0.5, -0.1],
+        [0.35, 0.25],
+        [0.1, 0.5],
+        [-0.3, 0.4],
+        [-0.5, 0.1]
+    ];
+
+    points.forEach(([x, y], index) => {
+
+        const px = localPosition.x + x * holeWidth;
+        const py = localPosition.y + y * holeHeight;
+
+        if (index === 0) {
+            hole.moveTo(px, py);
+        } else {
+            hole.lineTo(px, py);
+        }
+    });
+
+    hole.closePath();
+
+    shape.holes.push(hole);
+
+    const geometry = new THREE.ShapeGeometry(shape, 12);
+
+    geometry.computeVertexNormals();
+
+    const damagedPanel = new THREE.Mesh(
+        geometry,
+        panel.material
+    );
+
+    damagedPanel.position.copy(panel.position);
+    damagedPanel.rotation.copy(panel.rotation);
+    damagedPanel.scale.copy(panel.scale);
+
+    damagedPanel.castShadow = true;
+    damagedPanel.receiveShadow = true;
+
+    damagedPanel.userData.isAashrayDamage = true;
+
+    return damagedPanel;
+}
+
+
+
+
 // Get or create the original damage group.
 export function getDamageGroup(anchor) {
 
@@ -144,16 +255,24 @@ function disposeGroup(group) {
 
 
 // Remove original damage visualizations.
+// Remove original damage visualizations.
 export function clearDamageGroup(anchor) {
 
     const group = anchor.getObjectByName("__aashray_damage");
 
     if (group) {
+
+        // Restore original plastic panels.
+        const originalPanels = group.userData.originalPanels || [];
+
+        for (const panel of originalPanels) {
+            panel.visible = true;
+        }
+
         anchor.remove(group);
         disposeGroup(group);
     }
 }
-
 
 // Remove generated repairs.
 function clearRepairGroup(anchor) {
@@ -229,8 +348,11 @@ export function applyGeometryPlan(model, geometryPlan) {
         }
 
         if (
-            !["add_geometry", "overlay_damage", "replace_component"]
-                .includes(modification.operation)
+            ![
+                "add_geometry",
+                "overlay_damage",
+                "replace_component"
+            ].includes(modification.operation)
         ) {
             continue;
         }
@@ -256,12 +378,34 @@ export function applyGeometryPlan(model, geometryPlan) {
             material: data.material
         });
 
-       let mesh;
+        let mesh;
 
-        // Use irregular crack geometry for wall damage.
         const isWallCrack =
-        modification.target === "damage" &&
-        ["walls", "mudWall"].includes(modification.component);
+            modification.target === "damage" &&
+            ["walls", "mudWall"].includes(modification.component);
+
+        const isPlasticTear =
+            modification.target === "damage" &&
+            [
+                "frontPanel",
+                "backPanel",
+                "leftSidePanel",
+                "rightSidePanel"
+            ].includes(modification.component);
+
+        const isPlasticRepair =
+            modification.target === "repair" &&
+            [
+                "frontPanel",
+                "backPanel",
+                "leftSidePanel",
+                "rightSidePanel"
+            ].includes(modification.component);
+
+
+        // ==========================================
+        // WALL CRACK
+        // ==========================================
 
         if (isWallCrack) {
 
@@ -279,6 +423,101 @@ export function applyGeometryPlan(model, geometryPlan) {
                 M.dark
             );
 
+
+        // ==========================================
+        // PLASTIC DAMAGE
+        // ==========================================
+
+        } else if (isPlasticTear) {
+
+            // Remove previous damage visualization.
+            clearDamageGroup(anchor);
+
+            // Create a fresh damage group.
+            const plasticDamageGroup = getDamageGroup(anchor);
+
+            const originalPanel = anchor.children.find(
+                child =>
+                    child.isMesh &&
+                    child.userData.plasticPanel
+            );
+
+            if (!originalPanel) {
+                console.warn(
+                    "Original plastic panel not found:",
+                    modification.component
+                );
+                continue;
+            }
+
+            originalPanel.visible = false;
+
+            plasticDamageGroup.userData.originalPanels = [
+                originalPanel
+            ];
+
+            // Create the actual irregular hole.
+            mesh = createPlasticTear(originalPanel, data);
+
+            plasticDamageGroup.add(mesh);
+
+
+        // ==========================================
+        // PLASTIC REPAIR
+        // ==========================================
+
+        } else if (isPlasticRepair) {
+
+            const originalPanel = anchor.children.find(
+                child =>
+                    child.isMesh &&
+                    child.userData.plasticPanel
+            );
+
+            if (!originalPanel) {
+                console.warn(
+                    "Original plastic panel not found:",
+                    modification.component
+                );
+                continue;
+            }
+
+            // Create AI-generated patch geometry.
+            const geometry = createGeometry(data);
+            const material = createMaterial(data.material);
+
+            mesh = new THREE.Mesh(geometry, material);
+
+            // Use the AI-generated component-local position.
+            mesh.position.set(...data.position);
+
+            // Match the original panel orientation.
+            mesh.quaternion.copy(originalPanel.quaternion);
+
+            // Preserve original panel scale.
+            mesh.scale.copy(originalPanel.scale);
+
+            // Move slightly outward to avoid z-fighting.
+            const normalOffset = new THREE.Vector3(
+                0, 0, 0.003
+            );
+
+            normalOffset.applyQuaternion(
+                originalPanel.quaternion
+            );
+
+            mesh.position.add(normalOffset);
+
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+
+            targetGroup.add(mesh);
+
+
+        // ==========================================
+        // GENERAL GEOMETRY
+        // ==========================================
+
         } else {
 
             const geometry = createGeometry(data);
@@ -294,15 +533,10 @@ export function applyGeometryPlan(model, geometryPlan) {
 
             targetGroup.add(mesh);
         }
-        mesh.userData.isAashrayDamage =
-            modification.target === "damage";
 
-        mesh.userData.isAashrayRepair =
-            modification.target === "repair";
-
-        mesh.userData.reason = modification.reason;
-
-        createdObjects.push(mesh);
+        if (mesh) {
+            createdObjects.push(mesh);
+        }
     }
 
     return createdObjects;
