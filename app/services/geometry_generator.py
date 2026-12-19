@@ -85,6 +85,29 @@ GEOMETRY TYPES:
 - sphere
 - custom_mesh
 
+MODIFICATION TARGET:
+
+Every modification MUST include a "target" field.
+
+Allowed values:
+
+- "damage": Represents the original visible damage
+  present on the house before repairs.
+
+- "repair": Represents the recommended repair or
+  protective material.
+
+IMPORTANT:
+- Never classify a repair as damage.
+- Never classify original damage as a repair.
+- Original damage and repair geometry must be generated
+  as separate modifications.
+- Both must use the same affected component.
+- Both must use matching positions when they represent
+  the same damaged region.
+- If damage cannot be located confidently, do not invent
+  its geometry.
+
 OPERATION RULES:
 
 - add_geometry: MUST include a complete geometry object.
@@ -97,48 +120,32 @@ Never return overlay_damage without geometry.
 If no safe geometry modification is appropriate,
 return an empty modifications list.
 
-Do not generate geometry for critical structural repairs.
+Do not generate repair geometry that implies a critical structural
+problem has been safely repaired without professional inspection.
+
+Original visible damage may still be visualized independently using target="damage".
 Temporary protective coverings may only be visualized
 when explicitly recommended by the repair plan.
 
 For custom_mesh, provide vertices and faces.
 
+
 POSITION AND ROTATION:
 
 All positions MUST use component-local coordinates.
+Never use world coordinates.
 
-TIN ROOF COORDINATES (frontRoof and backRoof):
+Every position must contain exactly 3 numbers.
+Every rotation must contain exactly 3 numbers in radians.
+Dimensions must contain exactly 3 positive numbers,
+except cone and sphere geometries as defined by the schema.
 
-- X: minimum -2.2, maximum 2.2
-- Y: minimum -0.15, maximum 0.15
-- Z: minimum 0, maximum 1.75
+TIN HOUSE COORDINATES:
 
-These limits apply independently to BOTH frontRoof and backRoof.
-
-IMPORTANT:
-- Never use world coordinates.
-- Never place geometry outside these coordinate limits.
-- The Y coordinate must remain close to the roof surface.
-- Use the same component and position for related repair geometry.
-- Select frontRoof or backRoof according to the damaged surface.
-- Do not automatically select frontRoof.
-- For backRoof, use coordinates relative to the backRoof anchor.
-- If the damaged surface cannot be identified confidently,
-  do not invent a precise location.
-
-GENERAL RULES:
-
-- Position must contain exactly 3 numbers.
-- Rotation must contain exactly 3 numbers in radians.
-- Dimensions must contain exactly 3 positive numbers.
-- Use only materials permitted by the response schema.
-
-The geometry should represent the recommended repair visually.
-It must not imply that the repair has been professionally certified
-or is structurally safe.
-
-Return only a valid JSON object matching GeometryRepairPlan.
-ROOF SHEET ALIGNMENT:
+FRONT ROOF AND BACK ROOF:
+- X: -2.2 to 2.2
+- Y: -0.15 to 0.15
+- Z: 0 to 1.75
 
 The roof consists of six individual sheets.
 
@@ -150,13 +157,162 @@ For the X coordinate, choose one of these sheet centre positions:
 - 1.10
 - 1.82
 
-Choose the sheet centre that best corresponds to the
-damage location.
+Choose the sheet that best corresponds to the damage location.
+Do not place damage on a boundary between sheets.
+Use the same X coordinate for related repair geometry.
 
-Do not place damage on the boundary between sheets.
+Select frontRoof or backRoof according to the actual damaged surface.
+Never automatically select frontRoof.
 
-The selected X coordinate must be used consistently
-for both damage-related and repair geometry.
+TIN HOUSE WALLS:
+- Component: walls
+- The walls component contains front, back, left and right walls.
+- Front wall is centred around Z = 1.1.
+- Back wall is centred around Z = -1.1.
+- Left and right walls are centred around X = -1.83 and X = 1.83.
+- Wall height is approximately 1.7 units.
+- Use the damage analysis surface to identify the correct wall.
+- Place damage on the actual wall surface, not inside its volume.
+
+PLASTIC HOUSE:
+
+Available components:
+- frontPanel
+- backPanel
+- leftSidePanel
+- rightSidePanel
+
+Use the component corresponding to the damaged surface.
+Place damage directly on the panel surface.
+Do not place geometry outside the panel boundaries.
+Use the same component and position for related repair geometry.
+
+MUD HOUSE:
+
+MUD WALL:
+- Component: mudWall
+- The wall is approximately 1.7 units tall.
+- The wall is cylindrical.
+- Place damage directly on the visible wall surface.
+- Use the analysis location and surface to determine its position.
+- Do not place geometry inside the wall.
+
+THATCHED ROOF:
+- Component: thatchedRoof
+- The roof is cone-shaped.
+- Place damage directly on the visible roof surface.
+- Use the analysis location to select the correct position.
+- Do not place geometry inside the roof.
+
+
+DAMAGE-SPECIFIC INSTRUCTIONS:
+
+1. TIN SHEET HOUSE — WALL CRACK
+For tin house walls:
+- Front wall: z = 1.18, rotation_y = 0.
+- Back wall: z = -1.18, rotation_y = PI.
+- Right wall: x = 1.90, rotation_y = PI/2.
+- Left wall: x = -1.90, rotation_y = -PI/2.
+- Choose one wall and place the crack slightly outside its surface.
+- Keep x and z within the selected wall's dimensions.
+
+- Component: walls.
+- Generate original damage with target="damage".
+- Represent the crack as a narrow, irregular dark shape.
+- Use a plane or custom_mesh.
+- Place it directly on the exterior surface of the affected wall.
+- Select the correct front, back, left or right wall using the damage analysis.
+- Keep the crack within the wall boundaries.
+- Do not create a large hole or replace the entire wall.
+
+
+2. PLASTIC SHEET HOUSE — TORN PLASTIC
+
+- Select the correct component:
+  frontPanel, backPanel, leftSidePanel or rightSidePanel.
+- Generate original damage with target="damage".
+- Represent a localized tear using an irregular dark opening or damaged edge.
+- Use a plane or custom_mesh.
+- Keep the tear within the panel boundaries.
+- Do not cover the entire panel.
+- Preserve the remaining plastic panel.
+
+
+3. MUD HOUSE — BROKEN THATCHED ROOF
+
+- Component: thatchedRoof.
+- Generate original damage using target="damage".
+- Represent a localized missing, torn, or broken thatch region.
+- Use custom_mesh or suitable geometry with a dark,
+  exposed underlying-roof appearance.
+- Place damage directly on the exterior sloping conical surface.
+- The roof cone has:
+  - Base radius: approximately 2.05.
+  - Height: approximately 1.35.
+  - Centre position: [0, 2.3, 0].
+- Select a localized damage position based on the observed image.
+- Keep the damage within the roof's sloping surface.
+- Account for the cone's changing radius when calculating
+  the surface position.
+- Orient the damage geometry to follow the local roof surface.
+- Make the damaged region visibly irregular rather than
+  a simple rectangular patch.
+- Preserve all undamaged thatch geometry.
+- Do not replace or cover the entire roof.
+- Generate repair geometry separately using target="repair"
+  only when supported by the repair plan.
+- Do not imply that critical structural roof damage has
+  been safely repaired without professional inspection.
+
+
+4. MUD HOUSE — WALL CRACK
+
+- The wall is cylindrical.
+- Choose an angle around the cylinder.
+- Calculate the surface position using:
+  x = radius * sin(angle)
+  z = radius * cos(angle)
+- Radius varies from approximately 1.55 at the bottom
+  to 1.45 at the top.
+- Use rotation_y = angle.
+- Position the crack slightly outside the cylindrical surface.
+- Keep the crack within the wall's vertical boundaries.
+
+- Component: mudWall.
+- Generate original damage with target="damage".
+- Represent the crack as a narrow, irregular dark shape.
+- Use a plane or custom_mesh.
+- Position it on the cylindrical exterior wall surface.
+- Account for the curvature of the wall.
+- Do not place the crack inside the wall.
+- Do not create a large hole.
+
+REPAIR GEOMETRY:
+
+- Generate repair geometry separately with target="repair".
+- Only generate repairs explicitly supported by the repair plan.
+- Use the same component and affected region as the original damage.
+- Preserve the original damage underneath the repair visualization.
+- Do not claim that a structural problem has been safely repaired.
+- Do not generate a repair overlay if professional inspection is required
+  and the repair plan does not support a safe visualization.
+
+
+OUTPUT REQUIREMENTS:
+
+Return only a valid JSON object matching GeometryRepairPlan.
+
+Every modification MUST contain:
+- component
+- target
+- operation
+- geometry
+- reason
+
+The target must be either "damage" or "repair".
+
+Do not include Markdown, explanations, or code fences.
+
 """
 
 

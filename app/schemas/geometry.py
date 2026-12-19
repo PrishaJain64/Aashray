@@ -116,6 +116,8 @@ class GeometryModification(BaseModel):
 
     component: str
 
+    target: Literal["damage", "repair"]
+
     operation: Literal[
         "add_geometry",
         "replace_component",
@@ -126,6 +128,7 @@ class GeometryModification(BaseModel):
     geometry: GeometryData | None = None
 
     reason: str
+
 
 
 class GeometryRepairPlan(BaseModel):

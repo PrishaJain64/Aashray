@@ -8,7 +8,8 @@ import {
     bx,
     beam,
     sheet,
-    damagedSheet
+    damagedSheet,
+    crack
 } from "./geometry.js";
 
 

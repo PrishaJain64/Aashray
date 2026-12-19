@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
 import { createHouse } from "./three/houseLoader.js";
-import { applyGeometryPlan } from "./three/repairs.js";
+import { applyGeometryPlan, clearDamageGroup } from "./three/repairs.js";
 import { getHouseMetadata } from "./three/houseMetadata.js";
 import { applyRoofDamage,clearRoofDamage } from "./three/houses.js";
 
@@ -139,6 +139,7 @@ function setDamageVisible(visible) {
 // GENERATE AI GEOMETRY
 // ------------------------------------
 
+
 async function generateAIRepair(analysis, repairPlan) {
 
     if (!currentHouse) {
@@ -182,32 +183,49 @@ async function generateAIRepair(analysis, repairPlan) {
         );
     }
 
-    // Remove the previous AI repair visualization.
+    // Hide and clear previous AI-generated visualizations.
     setRepairsVisible(false);
+    setDamageVisible(false);
+
     clearRoofDamage(currentHouse);
 
+    for (const anchor of Object.values(currentHouse.userData.anchors)) {
+        clearDamageGroup(anchor);
+    }
 
-    // Find the AI-selected roof component and position.
-const damageModification = result.geometry_plan.modifications.find(
-        (modification) =>
-            ["frontRoof", "backRoof"].includes(modification.component) &&
-            modification.geometry
-    );
+    // Handle the existing special tin-roof-hole visualization.
+    // Only original damage on the roof should use this function.
+    const roofDamageModification =
+        currentHouseType === "tin"
+            ? result.geometry_plan.modifications.find(
+                (modification) =>
+                    modification.target === "damage" &&
+                    ["frontRoof", "backRoof"].includes(
+                        modification.component
+                    ) &&
+                    modification.geometry
+            )
+            : null;
 
-    if (damageModification) {
+    if (roofDamageModification) {
+
         applyRoofDamage(
             currentHouse,
-            damageModification.component,
-            damageModification.geometry.position
+            roofDamageModification.component,
+            roofDamageModification.geometry.position
         );
     }
 
-    // Apply the repair geometry separately.
+    // Render all other damage and repair geometry separately.
     const createdObjects = applyGeometryPlan(
         currentHouse,
         result.geometry_plan
     );
 
+    // Display original damage in both comparison modes.
+    setDamageVisible(true);
+
+    // Show repair overlays only in the After view.
     setRepairsVisible(showingAfter);
 
     console.log("Geometry provider:", result.provider);
@@ -225,6 +243,7 @@ function showComparison(showAfter) {
 
     showingAfter = showAfter;
 
+    setDamageVisible(true);
     setRepairsVisible(showAfter);
 }
 
@@ -295,56 +314,102 @@ animate();
 
 window.generateAIRepair = generateAIRepair;
 // Allow Swagger-generated geometry plans to be rendered.
+
 window.displayRepairPlan = function (geometryPlan) {
 
     if (!currentHouse) {
         throw new Error("No house selected");
     }
 
+    if (!geometryPlan || !Array.isArray(geometryPlan.modifications)) {
+        throw new Error("Invalid geometry repair plan");
+    }
+
     if (geometryPlan.house_type !== currentHouseType) {
         loadHouse(geometryPlan.house_type);
     }
 
-    // Clear previous damage.
+    // Hide previous visualizations.
+    setDamageVisible(false);
+    setRepairsVisible(false);
+
+    // Clear previous special tin roof damage.
     clearRoofDamage(currentHouse);
 
-    // Clear previous generated repairs.
+    // Clear previous generated damage and repairs.
     for (const anchor of Object.values(currentHouse.userData.anchors)) {
-        const group = anchor.getObjectByName("__aashray_repairs");
+        clearDamageGroup(anchor);
 
-        if (group) {
-            anchor.remove(group);
+        const repairGroup = anchor.getObjectByName("__aashray_repairs");
+
+        if (repairGroup) {
+            anchor.remove(repairGroup);
+
+            repairGroup.traverse((object) => {
+                if (object.isMesh) {
+                    object.geometry.dispose();
+                }
+            });
         }
     }
 
-    // Generate damage using the AI-selected position.
-    const damageModification = geometryPlan.modifications.find(
-        (modification) =>
-            ["frontRoof", "backRoof"].includes(modification.component) &&
-            modification.geometry
-    );
+    // Find only original tin roof damage.
+    const roofDamageModification =
+        currentHouseType === "tin"
+            ? geometryPlan.modifications.find(
+                (modification) =>
+                    modification.target === "damage" &&
+                    ["frontRoof", "backRoof"].includes(
+                        modification.component
+                    ) &&
+                    modification.geometry
+            )
+            : null;
 
-    if (damageModification) {
+    // Render special tin roof hole.
+    if (roofDamageModification) {
         applyRoofDamage(
             currentHouse,
-            damageModification.component,
-            damageModification.geometry.position
+            roofDamageModification.component,
+            roofDamageModification.geometry.position
         );
     }
 
-    // Apply repair geometry separately.
+    // Exclude special roof damage because it is already rendered.
+    const filteredGeometryPlan = {
+        ...geometryPlan,
+
+        modifications: geometryPlan.modifications.filter(
+            (modification) => {
+                const isSpecialTinRoofDamage =
+                    currentHouseType === "tin" &&
+                    modification.target === "damage" &&
+                    ["frontRoof", "backRoof"].includes(
+                        modification.component
+                    );
+
+                return !isSpecialTinRoofDamage;
+            }
+        )
+    };
+
+    // Render remaining damage and repair geometry.
     const createdObjects = applyGeometryPlan(
         currentHouse,
-        geometryPlan
+        filteredGeometryPlan
     );
 
+    // Show both original damage and repair overlays.
     showingAfter = true;
+
+    setDamageVisible(true);
     setRepairsVisible(true);
 
-    console.log("Swagger repair plan rendered:", createdObjects);
+    console.log("Swagger geometry plan rendered:", createdObjects);
 
     return createdObjects;
 };
+
 // ------------------------------------
 // FRONTEND REPAIR PREVIEWS
 // ------------------------------------

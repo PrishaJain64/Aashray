@@ -1,9 +1,9 @@
 
 import * as THREE from "three";
 import { materials as M } from "./materials.js";
+import { crack } from "./geometry.js";
 
 // Create Three.js geometry from AI-generated geometry data.
-
 function createGeometry(data) {
 
     const dimensions = data.dimensions;
@@ -83,9 +83,9 @@ function createGeometry(data) {
 }
 
 
-
 // Create a material using the existing material collection.
 function createMaterial(materialName) {
+
     const material = M[materialName];
 
     if (!material) {
@@ -96,8 +96,24 @@ function createMaterial(materialName) {
 }
 
 
-// Keep generated repairs separate from original house geometry.
+// Get or create the original damage group.
+export function getDamageGroup(anchor) {
+
+    let group = anchor.getObjectByName("__aashray_damage");
+
+    if (!group) {
+        group = new THREE.Group();
+        group.name = "__aashray_damage";
+        anchor.add(group);
+    }
+
+    return group;
+}
+
+
+// Get or create the repair group.
 function getRepairGroup(anchor) {
+
     let group = anchor.getObjectByName("__aashray_repairs");
 
     if (!group) {
@@ -110,18 +126,43 @@ function getRepairGroup(anchor) {
 }
 
 
-// Remove previously generated repairs without touching the original house.
+// Dispose generated geometry and materials.
+function disposeGroup(group) {
+
+    group.traverse((object) => {
+
+        if (object.isMesh) {
+
+            object.geometry.dispose();
+
+            // Materials are shared from materials.js.
+            // Do not dispose shared materials.
+        }
+
+    });
+}
+
+
+// Remove original damage visualizations.
+export function clearDamageGroup(anchor) {
+
+    const group = anchor.getObjectByName("__aashray_damage");
+
+    if (group) {
+        anchor.remove(group);
+        disposeGroup(group);
+    }
+}
+
+
+// Remove generated repairs.
 function clearRepairGroup(anchor) {
+
     const group = anchor.getObjectByName("__aashray_repairs");
 
     if (group) {
         anchor.remove(group);
-
-        group.traverse((object) => {
-            if (object.isMesh) {
-                object.geometry.dispose();
-            }
-        });
+        disposeGroup(group);
     }
 }
 
@@ -152,15 +193,39 @@ export function applyGeometryPlan(model, geometryPlan) {
             continue;
         }
 
-        // Remove only AI-generated repairs.
-        if (modification.operation === "remove_geometry") {
-            clearRepairGroup(anchor);
+        if (!["damage", "repair"].includes(modification.target)) {
+            console.warn(
+                "Invalid modification target:",
+                modification
+            );
             continue;
         }
 
-        // Replace previously generated repairs on this component.
+        const targetGroup = modification.target === "damage"
+            ? getDamageGroup(anchor)
+            : getRepairGroup(anchor);
+
+        // Clear only the selected target group.
+        if (modification.operation === "remove_geometry") {
+
+            if (modification.target === "damage") {
+                clearDamageGroup(anchor);
+            } else {
+                clearRepairGroup(anchor);
+            }
+
+            continue;
+        }
+
+        // Replace only previously generated geometry
+        // belonging to the same target.
         if (modification.operation === "replace_component") {
-            clearRepairGroup(anchor);
+
+            if (modification.target === "damage") {
+                clearDamageGroup(anchor);
+            } else {
+                clearRepairGroup(anchor);
+            }
         }
 
         if (
@@ -171,13 +236,18 @@ export function applyGeometryPlan(model, geometryPlan) {
         }
 
         if (!modification.geometry) {
-            console.warn("Modification has no geometry:", modification);
+            console.warn(
+                "Modification has no geometry:",
+                modification
+            );
             continue;
         }
 
         const data = modification.geometry;
-        console.log("Rendering repair:", {
+
+        console.log("Rendering geometry:", {
             component: modification.component,
+            target: modification.target,
             operation: modification.operation,
             type: data.type,
             dimensions: data.dimensions,
@@ -186,23 +256,51 @@ export function applyGeometryPlan(model, geometryPlan) {
             material: data.material
         });
 
-        const geometry = createGeometry(data);
-        const material = createMaterial(data.material);
+       let mesh;
 
-        const mesh = new THREE.Mesh(geometry, material);
+        // Use irregular crack geometry for wall damage.
+        const isWallCrack =
+        modification.target === "damage" &&
+        ["walls", "mudWall"].includes(modification.component);
 
-        mesh.position.set(...data.position);
-        mesh.rotation.set(...data.rotation);
+        if (isWallCrack) {
 
-        mesh.castShadow = true;
-        mesh.receiveShadow = true;
+            const dimensions = data.dimensions || [0.025, 0.8, 0.01];
 
-        mesh.userData.isAashrayRepair = true;
+            const length = Math.max(dimensions[1], 0.1);
+            const thickness = Math.max(dimensions[0], 0.01);
+
+            mesh = crack(
+                targetGroup,
+                data.position,
+                data.rotation,
+                length,
+                thickness,
+                M.dark
+            );
+
+        } else {
+
+            const geometry = createGeometry(data);
+            const material = createMaterial(data.material);
+
+            mesh = new THREE.Mesh(geometry, material);
+
+            mesh.position.set(...data.position);
+            mesh.rotation.set(...data.rotation);
+
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+
+            targetGroup.add(mesh);
+        }
+        mesh.userData.isAashrayDamage =
+            modification.target === "damage";
+
+        mesh.userData.isAashrayRepair =
+            modification.target === "repair";
+
         mesh.userData.reason = modification.reason;
-
-        const repairGroup = getRepairGroup(anchor);
-
-        repairGroup.add(mesh);
 
         createdObjects.push(mesh);
     }

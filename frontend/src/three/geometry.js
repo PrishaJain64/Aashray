@@ -177,3 +177,58 @@ export function damagedSheet(
 
     return add(geometry, material, [0, 0, 0], parent);
 }
+export function crack(
+    parent,
+    position,
+    rotation = [0, 0, 0],
+    length = 0.8,
+    thickness = 0.025,
+    material = materials.dark
+) {
+    const shape = new THREE.Shape();
+
+    const halfLength = length / 2;
+    const halfThickness = thickness / 2;
+
+    const left = [
+        [-halfThickness, -halfLength],
+        [-halfThickness * 0.5, -halfLength * 0.65],
+        [-halfThickness * 1.5, -halfLength * 0.3],
+        [-halfThickness * 0.5, 0],
+        [-halfThickness * 1.5, halfLength * 0.3],
+        [-halfThickness * 0.5, halfLength * 0.65],
+        [-halfThickness, halfLength]
+    ];
+
+    const right = [
+        [halfThickness, halfLength],
+        [halfThickness * 0.5, halfLength * 0.65],
+        [halfThickness * 1.5, halfLength * 0.3],
+        [halfThickness * 0.5, 0],
+        [halfThickness * 1.5, -halfLength * 0.3],
+        [halfThickness * 0.5, -halfLength * 0.65],
+        [halfThickness, -halfLength]
+    ];
+
+    shape.moveTo(...left[0]);
+
+    left.slice(1).forEach(point => {
+        shape.lineTo(...point);
+    });
+
+    right.forEach(point => {
+        shape.lineTo(...point);
+    });
+
+    shape.closePath();
+
+    const geometry = new THREE.ShapeGeometry(shape);
+
+    return add(
+        geometry,
+        material,
+        position,
+        parent,
+        rotation
+    );
+}
