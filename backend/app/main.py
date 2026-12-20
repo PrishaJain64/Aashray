@@ -1,0 +1,42 @@
+
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+
+from app.core.config import CORS_ORIGINS, STATIC_DIR
+from app.routes import api_router, pages_router
+from app.utils.errors import register_exception_handlers
+
+
+def create_app() -> FastAPI:
+    app = FastAPI(
+        title="Aashray API",
+        description="AI-powered affordable housing repair assistant",
+        version="1.0.0"
+    )
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=CORS_ORIGINS,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    register_exception_handlers(app)
+
+    app.include_router(api_router)
+    app.include_router(pages_router)
+
+    # Mounted last so it never shadows an API route.
+    if STATIC_DIR.is_dir():
+        app.mount(
+            "/static",
+            StaticFiles(directory=STATIC_DIR),
+            name="static"
+        )
+
+    return app
+
+
+app = create_app()
