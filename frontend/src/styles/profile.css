@@ -1,0 +1,42 @@
+/*
+ * Profile button + menu, shared by the home page and the repair page headers.
+ * Uses the colour variables of whichever page it sits in (with fallbacks).
+ */
+.profile{position:relative;flex:none;--p-bg:var(--green,#5f7a56);--p-fg:var(--on-green,#fff)}
+.profile--repair{--p-bg:var(--brown,#673d24);--p-fg:#fff}
+
+.profile-btn{display:inline-flex;align-items:center;gap:.55rem;padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer;border-radius:99px}
+.profile-avatar{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:1.1rem;line-height:1;background:var(--p-bg);color:var(--p-fg)}
+
+/* home page: a pill with the avatar, the first name and a small arrow */
+.profile--home .profile-btn{padding:.2rem .8rem .2rem .2rem;border:2px solid var(--green);background:var(--card,transparent)}
+.profile--home .profile-avatar{width:32px;height:32px;font-size:1rem}
+.profile--home .profile-name{max-width:9rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;font-size:.95rem;color:var(--head,inherit)}
+.profile-chevron{flex:none;color:var(--green);transition:transform .15s}
+.profile-btn[aria-expanded=true] .profile-chevron{transform:rotate(180deg)}
+
+.profile-menu{position:absolute;right:0;top:calc(100% + 10px);z-index:50;min-width:230px;max-width:min(300px,calc(100vw - 2rem));padding:.4rem;border-radius:14px;background:var(--card,#fffaf2);color:var(--ink,#3b2314);border:1px solid var(--line,#e6d5bd);box-shadow:0 12px 32px var(--shadow,rgba(60,35,15,.22));text-align:left;font-size:1rem;line-height:1.35}
+.profile-who{display:grid;gap:.1rem;padding:.6rem .75rem .7rem;margin-bottom:.3rem;border-bottom:1px solid var(--line,#e6d5bd);overflow-wrap:anywhere}
+.profile-who-label{font-size:.78rem;opacity:.75}
+.profile-who b{font-size:1.05rem;color:var(--head,var(--brown,#5a2d12))}
+.profile-email{font-size:.9rem;opacity:.85}
+.profile-item{display:flex;align-items:center;width:100%;min-height:44px;padding:.5rem .75rem;border:0;border-radius:9px;background:none;color:inherit;font:inherit;text-align:left;text-decoration:none;cursor:pointer}
+.profile-item:hover,.profile-item:focus-visible{background:var(--bg2,#efdfc8)}
+.profile-item[disabled]{opacity:.6;cursor:progress}
+.profile-logout{font-weight:700}
+
+/* the round "log in" button on the repair page */
+.profile-guest{text-decoration:none}
+
+/* shown while the server is still being asked who is signed in */
+.profile-skeleton{display:inline-block;flex:none;background:var(--line,#e6d5bd);opacity:.6;animation:profile-pulse 1.2s ease-in-out infinite}
+.profile-skeleton--home{width:118px;height:36px;border-radius:10px}
+.profile-skeleton--repair{width:40px;height:40px;border-radius:50%}
+@keyframes profile-pulse{50%{opacity:.3}}
+@media(prefers-reduced-motion:reduce){.profile-skeleton{animation:none}}
+
+@media(max-width:600px){
+  .profile--home .profile-name,.profile--home .profile-chevron{display:none}
+  .profile--home .profile-btn{padding:.15rem}
+  .profile-skeleton--home{width:76px;height:32px}
+}

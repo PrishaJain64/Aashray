@@ -19,8 +19,9 @@ load_dotenv()
 
 # ---------------------------------------------------------------- frontend
 FRONTEND_DIR = Path(os.getenv("FRONTEND_DIR", PROJECT_DIR / "frontend")).resolve()
-STATIC_DIR = FRONTEND_DIR / "static"
-TEMPLATES_DIR = FRONTEND_DIR / "templates"
+STATIC_DIR = FRONTEND_DIR / "static"          # images (and the CSS the React app imports)
+DIST_DIR = FRONTEND_DIR / "dist"              # the React app built with `npm run build`
+ASSETS_DIR = DIST_DIR / "assets"              # its hashed JS / CSS / image files
 
 # ----------------------------------------------------------------- uploads
 UPLOAD_DIR = BACKEND_DIR / "uploads"

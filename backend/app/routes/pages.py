@@ -1,11 +1,14 @@
-"""Routes that serve the HTML pages of the frontend."""
+"""Routes that serve the React frontend.
 
-from pathlib import Path
+The site is a single-page app (``frontend/`` built with ``npm run build`` into
+``frontend/dist``). Every page address returns the same ``index.html``; React
+Router then shows the right page in the browser.
+"""
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 
-from app.core.config import TEMPLATES_DIR
+from app.core.config import DIST_DIR
 
 router = APIRouter(include_in_schema=False)
 
@@ -13,13 +16,17 @@ router = APIRouter(include_in_schema=False)
 NO_CACHE = {"Cache-Control": "no-cache"}
 
 
-def _page(name: str) -> FileResponse:
-    path: Path = TEMPLATES_DIR / name
+def _index() -> FileResponse:
+    path = DIST_DIR / "index.html"
 
     if not path.is_file():
         raise HTTPException(
-            status_code=404,
-            detail=f"Frontend page not found: {name}",
+            status_code=503,
+            detail=(
+                "The frontend has not been built yet. Run `npm install` and "
+                "`npm run build` in the frontend folder (or `npm run dev` "
+                "and open http://localhost:5173)."
+            ),
         )
 
     return FileResponse(path, media_type="text/html", headers=NO_CACHE)
@@ -27,17 +34,17 @@ def _page(name: str) -> FileResponse:
 
 @router.get("/")
 def home_page():
-    """Landing page (home.html)."""
-    return _page("home.html")
+    """Landing page."""
+    return _index()
 
 
 @router.get("/app")
 def repair_page():
-    """Repair guide / analysis page (main.html)."""
-    return _page("main.html")
+    """Repair guide / analysis page."""
+    return _index()
 
 
 @router.get("/login")
 def login_page():
-    """Login / register / reset password page (login.html)."""
-    return _page("login.html")
+    """Login / register / reset password page."""
+    return _index()
