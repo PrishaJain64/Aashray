@@ -10,7 +10,7 @@ var RATE={tin:[45,90],plastic:[25,60],mud:[30,70]};
 var lang='en',$=function(s){return document.querySelector(s)},dlg=$('#dlg'),dB=$('#dBody'),cur=null;
 function fmt(n){return '₹'+Math.round(n).toLocaleString('en-IN')}
 function apply(){var t=T[lang];document.documentElement.lang=lang;document.querySelectorAll('[data-i]').forEach(function(e){e.textContent=t[e.dataset.i]});
- document.querySelectorAll('[data-app]').forEach(function(a){a.href='/app?'+(a.dataset.app?'house='+a.dataset.app+'&':'')+'lang='+lang});if(cur)cur()}
+ document.querySelectorAll('[data-app]').forEach(function(a){a.href='/app?'+(a.dataset.app?'house='+a.dataset.app+'&':'')+'lang='+lang});renderAuth();if(cur)cur()}
 function open(fn){cur=fn;fn();if(!dlg.open)dlg.showModal()}
 function lab(){var h=dB.querySelector('h3');if(h){h.id='dT';dlg.setAttribute('aria-labelledby','dT')}}
 new MutationObserver(lab).observe(dB,{childList:true});
@@ -102,12 +102,11 @@ $('#b3d').onclick=function(){open(function(){var t=T[lang];
  if(c)c.style.touchAction='none';
  ks.forEach(function(k,i){var b=document.createElement('button');b.type='button';b.className='btn ghost sm';b.textContent=t.hl[i];b.onclick=function(){hb.querySelectorAll('button').forEach(function(x){x.classList.add('ghost')});b.classList.remove('ghost');out.textContent=t.hot[i];if(H)H.hl(k)};hb.appendChild(b);if(i===0)b.onclick()})})};
 T.en.login='Login / Register';T.en.loginS='Login';T.hi.login='लॉगिन / रजिस्टर';T.hi.loginS='लॉगिन';
-var AU={en:{li:'Login',rg:'Register',nm:'Your name',mb:'Mobile number',pw:'Password',go:'Continue',nt:'Accounts aren’t switched on yet. Nothing you type here is saved or sent.',bad:'Please enter a 10-digit mobile number.'},hi:{li:'लॉगिन',rg:'रजिस्टर',nm:'आपका नाम',mb:'मोबाइल नंबर',pw:'पासवर्ड',go:'आगे बढ़ें',nt:'खाते अभी चालू नहीं हैं। यहाँ लिखी कोई जानकारी सहेजी या भेजी नहीं जाती।',bad:'कृपया 10 अंकों का मोबाइल नंबर लिखें।'}},authTab='li';
-function authView(){var a=AU[lang],r=authTab==='rg';
- dB.innerHTML='<h3>'+(r?a.rg:a.li)+'</h3><div class="hb"><button type="button" class="btn sm'+(r?' ghost':'')+'" data-t="li">'+a.li+'</button><button type="button" class="btn sm'+(r?'':' ghost')+'" data-t="rg">'+a.rg+'</button></div>'+(r?'<label for="fN">'+a.nm+'</label><input id="fN" type="text" autocomplete="name">':'')+'<label for="fM">'+a.mb+'</label><input id="fM" type="tel" inputmode="numeric" maxlength="10" autocomplete="tel-national"><label for="fP">'+a.pw+'</label><input id="fP" type="password" autocomplete="'+(r?'new-password':'current-password')+'"><button class="btn" type="button" id="go" style="width:100%;margin-top:1rem">'+a.go+'</button><p class="warn" id="nt" role="status">'+a.nt+'</p>';
- dB.querySelectorAll('[data-t]').forEach(function(b){b.onclick=function(){authTab=b.dataset.t;authView()}});
- dB.querySelector('#go').onclick=function(){dB.querySelector('#nt').textContent=/^\d{10}$/.test(dB.querySelector('#fM').value)?a.nt:a.bad}}
-$('#auth').onclick=function(){authTab='li';open(authView)};
+var Auth=window.AashrayAuth;
+/* header button: "Login / Register" when signed out, the person's first name when signed in; it opens /login */
+function renderAuth(){var u=Auth&&Auth.user();if(!u)return;var n=(u.name||'').split(' ')[0]||u.email;$('#auth .full').textContent=$('#auth .short').textContent=n}
+$('#auth').onclick=function(){location.href='/login?lang='+lang};
+if(Auth)Auth.onChange(function(){apply()});
 T.en.anal='Analyse this photo';T.hi.anal='इस फोटो का विश्लेषण करें';
 T.en.fmt='Please choose a JPEG, PNG or WEBP photo.';T.hi.fmt='कृपया JPEG, PNG या WEBP फोटो चुनें।';
 T.en.fail='Could not pass the photo on. Please open the repair guide and add it there.';T.hi.fail='फोटो आगे नहीं भेजी जा सकी। कृपया मरम्मत गाइड खोलकर वहाँ फोटो जोड़ें।';

@@ -6,3 +6,7 @@ pillow>=11.0
 python-dotenv>=1.0
 google-genai>=1.0
 groq>=0.11
+boto3>=1.35
+pyjwt>=2.9
+google-auth>=2.30
+requests>=2.31

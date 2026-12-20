@@ -62,3 +62,38 @@ CORS_ORIGINS = [
     ).split(",")
     if origin.strip()
 ]
+
+# ----------------------------------------------------------------- accounts
+# Users live in one Amazon DynamoDB table (the "Always Free" tier covers
+# 25 GB and 25 read / 25 write capacity units per Region, with no expiry).
+# AWS credentials are read by boto3 from AWS_ACCESS_KEY_ID and
+# AWS_SECRET_ACCESS_KEY in the environment / .env file.
+AWS_REGION = os.getenv("AWS_REGION", "ap-south-1")
+DYNAMODB_USERS_TABLE = os.getenv("DYNAMODB_USERS_TABLE", "aashray_users")
+# Only for a local DynamoDB (e.g. http://localhost:8000); leave empty for AWS.
+DYNAMODB_ENDPOINT_URL = os.getenv("DYNAMODB_ENDPOINT_URL") or None
+
+# Signs the login cookie. Required; generate one with:
+#   python -c "import secrets; print(secrets.token_urlsafe(48))"
+JWT_SECRET = os.getenv("JWT_SECRET")
+JWT_EXPIRE_DAYS = int(os.getenv("JWT_EXPIRE_DAYS", "7"))
+
+AUTH_COOKIE_NAME = "aashray_session"
+# The cookie is always marked Secure on https. Set true to force it (for
+# example behind a proxy that hides https from the app).
+AUTH_COOKIE_SECURE = os.getenv("AUTH_COOKIE_SECURE", "").lower() in ("1", "true", "yes")
+
+# Optional "Continue with Google". Create an OAuth *Web* client id in the
+# Google Cloud console (see SETUP.md). Leave empty to hide the Google button.
+GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID") or None
+
+# ------------------------------------------------------ password reset email
+# Any SMTP server works (a Gmail "app password" is free). With SMTP_HOST
+# empty, the reset link is printed in the server log instead (development).
+APP_BASE_URL = os.getenv("APP_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
+RESET_TOKEN_MINUTES = int(os.getenv("RESET_TOKEN_MINUTES", "30"))
+SMTP_HOST = os.getenv("SMTP_HOST") or None
+SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
+SMTP_USER = os.getenv("SMTP_USER") or None
+SMTP_PASSWORD = os.getenv("SMTP_PASSWORD") or None
+MAIL_FROM = os.getenv("MAIL_FROM") or SMTP_USER

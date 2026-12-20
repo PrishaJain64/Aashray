@@ -1,4 +1,13 @@
+"""Aashray - application entry point.
 
+Run from the ``backend`` folder:
+
+    uvicorn app.main:app --reload
+
+The same server provides the JSON API (``/api/...``) and the website:
+``/`` (home page), ``/app`` (repair guide) and ``/static/...`` (CSS, JS and
+images from ``frontend/static``).
+"""
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -19,6 +28,7 @@ def create_app() -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=CORS_ORIGINS,
+        allow_credentials=True,   # the login cookie
         allow_methods=["*"],
         allow_headers=["*"],
     )

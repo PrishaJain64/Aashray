@@ -1,0 +1,55 @@
+/* Login page. Colours, header, buttons and the floating mic come from home.css. */
+input[type=email]{width:100%;font:inherit;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:10px;padding:.5rem .7rem}
+
+.auth-main{min-height:calc(100vh - 72px);display:flex;justify-content:center;align-items:flex-start;padding:3rem 1rem 6rem}
+.auth-card{width:min(480px,100%);background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:0 14px 40px var(--shadow);padding:2rem 2.25rem 2.1rem}
+
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:5px;margin-bottom:1.7rem;background:var(--bg2);border-radius:12px}
+.tabs button{font:inherit;font-weight:700;min-height:44px;border:0;border-radius:9px;background:transparent;color:var(--ink);cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--green);color:var(--on-green);box-shadow:0 2px 8px var(--shadow)}
+
+.auth-card h1{font-size:2rem;text-align:center}
+.sub{margin:.55rem 0 1.4rem;text-align:center;opacity:.85}
+
+.gbox{margin-bottom:.2rem}
+.gbox[hidden]{display:none}
+#gBtn{display:flex;justify-content:center;min-height:44px}
+.divider{display:flex;align-items:center;gap:1rem;margin:1.15rem 0 .4rem;font-size:.95rem;opacity:.85}
+.divider::before,.divider::after{content:"";flex:1;height:1px;background:var(--line)}
+
+.field{margin-top:1rem}
+.field label{display:block;font-weight:700;margin:0 0 .35rem}
+.field input{padding:.7rem .9rem;border-radius:12px}
+.field-head{display:flex;justify-content:space-between;align-items:baseline;gap:1rem}
+.field-head label{margin:0 0 .35rem}
+
+.pw{position:relative}
+.pw input{padding-right:3.2rem}
+.eye{position:absolute;top:50%;right:.35rem;transform:translateY(-50%);width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:10px;background:none;color:var(--ink);cursor:pointer;opacity:.75}
+.eye:hover{opacity:1}
+.eye svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.eye .off{display:none}
+.eye[aria-pressed=true] .on{display:none}
+.eye[aria-pressed=true] .off{display:block}
+
+.lnk{font:inherit;font-weight:600;color:var(--head);background:none;border:0;padding:0;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.lnk:hover{filter:brightness(1.15)}
+
+.submit{width:100%;margin-top:1.4rem;padding:.8rem 1rem;font-size:1.1rem;border-radius:12px}
+.submit:disabled{opacity:.6;cursor:progress}
+.alt{margin:1.2rem 0 0;text-align:center}
+
+.msg{margin:0 0 .4rem;padding:.7rem 1rem;border-radius:8px;border-left:5px solid var(--o2);background:var(--bg2);font-size:.97rem}
+.msg:empty{display:none}
+.msg.err{border-left-color:#c0452e}
+.msg.ok{border-left-color:var(--green)}
+
+.who{margin:.2rem 0 1.2rem;text-align:center;overflow-wrap:anywhere}
+.stack{display:grid;gap:.8rem}
+.stack .btn{padding:.75rem 1rem;font-size:1.05rem;border-radius:12px;text-decoration:none}
+
+@media(max-width:600px){
+ .auth-main{padding:1.2rem .75rem 5rem}
+ .auth-card{padding:1.4rem 1.1rem 1.6rem;border-radius:16px}
+ .auth-card h1{font-size:1.65rem}
+}

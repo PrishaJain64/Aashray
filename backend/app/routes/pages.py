@@ -35,3 +35,9 @@ def home_page():
 def repair_page():
     """Repair guide / analysis page (main.html)."""
     return _page("main.html")
+
+
+@router.get("/login")
+def login_page():
+    """Login / register / reset password page (login.html)."""
+    return _page("login.html")

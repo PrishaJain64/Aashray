@@ -1,0 +1,14 @@
+services:
+  localstack:
+    image: localstack/localstack:latest
+    container_name: aashray-localstack
+    ports:
+      - "127.0.0.1:4566:4566"
+    environment:
+      - SERVICES=dynamodb
+      # Required by current LocalStack images (free "Hobby" account is enough).
+      - LOCALSTACK_AUTH_TOKEN=${LOCALSTACK_AUTH_TOKEN:?set LOCALSTACK_AUTH_TOKEN in .env}
+      - PERSISTENCE=1
+    volumes:
+      # Keeps your tables and users between restarts.
+      - ./.localstack:/var/lib/localstack

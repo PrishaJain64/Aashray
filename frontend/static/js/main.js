@@ -584,6 +584,15 @@ $$('.speak').forEach(b=>b.onclick=()=>{const s=window.speechSynthesis;if(!s)retu
  else{const d=DATA[house];text=[t(d.problem),...d.steps.map(t),house==='tin'?t(UI.safe):''].join('. ');voice=lang?'hi-IN':'en-IN'}
  const u=new SpeechSynthesisUtterance(text);u.lang=voice;s.speak(u)});
 
+/* ---------- profile button ---------- */
+/* Shows the signed-in person's initial; /login is the login page (or the account card when signed in). */
+const pbtn=$('.pbtn');
+if(pbtn){
+ pbtn.onclick=()=>{location.href='/login?next=%2Fapp&lang='+(lang?'hi':'en')};
+ if(window.AashrayAuth)AashrayAuth.onChange(u=>{
+  pbtn.textContent=u&&u.name?[...u.name.trim()][0].toUpperCase():'P';
+  pbtn.title=u?u.name:'Login'})}
+
 /* ---------- start ---------- */
 const q=new URLSearchParams(location.search);
 if(q.get('lang')==='hi')lang=1;
