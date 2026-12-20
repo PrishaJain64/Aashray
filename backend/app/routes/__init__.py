@@ -16,6 +16,8 @@ from app.routes import (
     pricing,
     repair,
     upload,
+    history,
+    translate
 )
 
 pages_router = pages.router
@@ -29,5 +31,8 @@ api_router.include_router(repair.router)
 api_router.include_router(pricing.router)
 api_router.include_router(cost.router)
 api_router.include_router(geometry.router)
+api_router.include_router(history.router)
+api_router.include_router(translate.router)
+
 
 __all__ = ["api_router", "pages_router"]

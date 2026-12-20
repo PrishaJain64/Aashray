@@ -12,6 +12,9 @@
 
 const BASE = (import.meta.env.VITE_API_BASE || '').replace(/\/$/, '');
 
+/** Full URL of an API path (used for <img src> of stored photos). */
+export const apiUrl = (path) => BASE + path;
+
 export class ApiError extends Error {
   constructor(kind, message, status = 0) {
     super(message || kind);

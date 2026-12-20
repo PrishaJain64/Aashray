@@ -11,6 +11,7 @@ import { useLang } from '../context/LangContext';
 import usePageStyles from '../hooks/usePageStyles';
 import usePageMeta from '../hooks/usePageMeta';
 import useReadAloud from '../hooks/useReadAloud';
+import useAiTranslation from '../hooks/useAiTranslation';
 import useRepairFlow from '../hooks/useRepairFlow';
 import ProfileMenu from '../components/ProfileMenu';
 import HouseViewer from '../components/HouseViewer';
@@ -48,7 +49,7 @@ function List({ title, items }) {
 }
 
 /* the person's photo with a numbered box over every damaged area the AI found */
-function PhotoBox({ photo, live, prob, alt }) {
+function PhotoBox({ photo, live, prob, alt, tx }) {
   const imgRef = useRef(null);
   const boxRef = useRef(null);
   const [geo, setGeo] = useState(null);
@@ -89,7 +90,7 @@ function PhotoBox({ photo, live, prob, alt }) {
               <div
                 key={i}
                 className={'region' + (P && P.dmg === i ? ' sel' : '')}
-                title={d.problem}
+                title={tx(d.problem)}
                 style={{
                   left: geo.ox + g.x_min * geo.w,
                   top: geo.oy + g.y_min * geo.h,
@@ -132,6 +133,12 @@ export default function RepairPage() {
   const f = useRepairFlow(DATA[params.get('house')] ? params.get('house') : 'tin');
   const { house, opt, prob, repaired, done, photo, busy, stages, showStages, msg, cache, live, loc } = f;
   const { reading, toggle: toggleReading } = useReadAloud();
+  const lang = idx ? 'hi' : 'en';
+  const { tx, has, translating, failed: trFailed, retry: retryTr, whenReady } = useAiTranslation(lang, {
+    analysis: cache.analysis,
+    plan: cache.plan,
+    prices: cache.prices,
+  });
   const compareRef = useRef(null);
   const fileRef = useRef(null);
 
@@ -187,25 +194,120 @@ export default function RepairPage() {
     else if (stages.model === 'active') note += ' ' + t(UI.geoWait);
   }
 
-  /* ---------- read aloud ---------- */
-  const speak = () =>
-    toggleReading(() => {
-      let text;
-      let lang;
-      if (live) {
-        const pl = P && P.plan;
-        const o = pl && pl.repair_options[opt];
-        text = [
-          P ? P.title : t(UI.noDamage),
-          ...(o ? [o.title, ...o.steps, ...o.safety_precautions] : pl ? [pl.reason, ...pl.safety_actions] : []),
-        ].join('. ');
-        lang = 'en-IN'; // the AI writes in English
-      } else {
-        const d = DATA[house];
-        text = [t(d.problem), ...d.steps.map(t), house === 'tin' ? t(UI.safe) : ''].join('. ');
-        lang = idx ? 'hi-IN' : 'en-IN';
+  /* ---------- read aloud: the whole guide, in the page language ---------- */
+  const spoken = (n) => Math.round(n).toLocaleString('en-IN');
+  const spokenRange = (lo, hi) =>
+    lo == null || hi == null
+      ? ''
+      : Math.round(lo) === Math.round(hi)
+      ? spoken(lo) + ' ' + t(UI.rupees)
+      : spoken(lo) + ' ' + t(UI.to) + ' ' + spoken(hi) + ' ' + t(UI.rupees);
+
+  const buildSpeech = () => {
+    const UIL = idx ? 'hi-IN' : 'en-IN';
+    const seg = [];
+    const say = (text) => text && seg.push({ text: String(text), lang: UIL }); // built-in, translated text
+    const ai = (text) => text && seg.push({ text: tx(text), lang: idx && !has(text) ? 'en-IN' : UIL }); // AI text
+    const aiList = (arr) => (arr || []).forEach(ai);
+
+    if (!live) {
+      const d = DATA[house];
+      const o = d.opts[Math.min(opt, d.opts.length - 1)];
+      const mc = o.items.reduce((sum, i) => sum + i[2], 0);
+      say(t(d.problem) + '.');
+      say(t(o.name) + '. ' + t(o.sub) + '.');
+      say(t(UI.mats) + ':');
+      o.items.forEach((i) => say(t(i[0]) + ', ' + t(i[1]) + ', ' + i[2] + ' ' + t(UI.rupees) + '.'));
+      say(t(UI.mc) + ' ' + mc + ' ' + t(UI.rupees) + '. ' + t(UI.tc) + ' ' + o.extra + ' ' + t(UI.rupees) + '.');
+      say(t(UI.tot) + ' ' + (mc + o.extra) + ' ' + t(UI.rupees) + '.');
+      if (house === 'tin') say(t(UI.safe));
+      say(t(UI.proc) + ':');
+      d.steps.forEach((st, i) => say((i + 1) + '. ' + t(st) + '.'));
+      return seg;
+    }
+
+    const Aa = live.analysis;
+    const ht = UI.htype[Aa.housing_type];
+    if (ht) say(t(ht) + '.');
+    say(t(UI.assess) + '.');
+    ai(Aa.overall_assessment);
+    if (Aa.professional_inspection_required) say(t(UI.proFlag));
+    if (Aa.safety_warnings && Aa.safety_warnings.length) {
+      say(t(UI.warns) + ':');
+      aiList(Aa.safety_warnings);
+    }
+    if (Aa.unknowns && Aa.unknowns.length) {
+      say(t(UI.unknown) + ':');
+      aiList(Aa.unknowns);
+    }
+    if (!live.problems.length || !Aa.damage.length) say(t(UI.noDamage));
+
+    live.problems.forEach((p, i) => {
+      say(t(UI.problemW) + ' ' + (i + 1) + '.');
+      ai(p.title);
+      if (p.severity) say(t(UI.sevW) + ': ' + (t(UI.sev[p.severity]) || p.severity) + '.');
+      const pl = p.plan;
+      if (!pl) return;
+      if (pl.professional_help_required || !pl.repair_options.length) {
+        say(t(UI.needPro) + '.');
+        ai(pl.reason);
+        if (pl.safety_actions && pl.safety_actions.length) {
+          say(t(UI.safeNow) + ':');
+          aiList(pl.safety_actions);
+        }
+        if (!pl.repair_options.length) say(t(UI.noDiy));
       }
-      return { text, lang };
+      pl.repair_options.forEach((o, j) => {
+        say(t(UI.optionW) + ' ' + (j + 1) + '.');
+        ai(o.title);
+        say((t(UI.aff[o.affordability]) || '') + '. ' + (t(UI.diff[o.difficulty]) || '') + '.');
+        ai(o.approach);
+        const c = cache.costs && cache.costs[i + '.' + j];
+        if (o.materials.length) {
+          say(t(UI.mats) + ':');
+          o.materials.forEach((m, k) => {
+            ai(m.name);
+            ai(m.quantity_estimate);
+            const l = c && c.lines && c.lines[k];
+            if (l && l.priced && l.totMin != null) say(spokenRange(l.totMin, l.totMax) + '.');
+          });
+          if (c && c.totMin != null) say(t(UI.tot) + ' ' + spokenRange(c.totMin, c.totMax) + '.');
+        }
+        if (o.safety_precautions && o.safety_precautions.length) {
+          say(t(UI.cautions) + ':');
+          aiList(o.safety_precautions);
+        }
+        if (o.steps.length) {
+          say(t(UI.proc) + ':');
+          o.steps.forEach((st, k) => {
+            say((k + 1) + '.');
+            ai(st);
+          });
+        }
+        if (o.requires_professional) say(t(UI.needPro) + '.');
+        if (o.limitations && o.limitations.length) {
+          say(t(UI.limits) + ':');
+          aiList(o.limitations);
+        }
+      });
+    });
+
+    if (cache.plan && cache.plan.overall_safety_note) {
+      say(t(UI.overallSafe) + ':');
+      ai(cache.plan.overall_safety_note);
+    }
+    if (cache.prices) say(t(cache.prices.price_type === 'grounded_research' ? UI.priceWeb : UI.priceEst) + ' ' + t(UI.costNote));
+    const rn = cache.prices && cache.prices.research && cache.prices.research.research_notes;
+    if (rn) ai(rn);
+    say(t(UI.aboutRead));
+    return seg;
+  };
+
+  const speak = () =>
+    toggleReading(async () => {
+      // when reading Hindi, let a translation that is still running finish first (at most 20 s)
+      if (idx && translating) await Promise.race([whenReady(), new Promise((r) => setTimeout(r, 20000))]);
+      return { segments: buildSpeech() };
     });
 
   if (!ready) return null;
@@ -278,7 +380,7 @@ export default function RepairPage() {
           <div className="probs" id="probs">
             {live.problems.map((p, i) => (
               <button key={i} type="button" className="prob" aria-pressed={i === prob} onClick={() => f.chooseProb(i)}>
-                {i + 1}. {p.title}
+                {i + 1}. {tx(p.title)}
                 {sev(p.severity)}
               </button>
             ))}
@@ -324,7 +426,7 @@ export default function RepairPage() {
         if (c && c.missing) notes.push(t(UI.partial));
         if (c && c.mismatch) notes.push(t(UI.unitMix));
         notes.push(t(UI.costNote));
-        if (R.research && R.research.research_notes) notes.push(R.research.research_notes);
+        if (R.research && R.research.research_notes) notes.push(tx(R.research.research_notes));
       }
       const links = ((R && R.sources) || []).filter((s) => /^https?:\/\//i.test(s.url || '')).slice(0, 5);
       const sg = R && R.search_suggestions;
@@ -338,10 +440,10 @@ export default function RepairPage() {
                 <i></i>
                 <span>
                   <b>
-                    {x.title} • {tot(costFor(prob, j))}
+                    {tx(x.title)} • {tot(costFor(prob, j))}
                   </b>
                   <small>
-                    {t(UI.aff[x.affordability]) || ''} • {t(UI.diff[x.difficulty]) || ''} — {x.approach}
+                    {t(UI.aff[x.affordability]) || ''} • {t(UI.diff[x.difficulty]) || ''} — {tx(x.approach)}
                   </small>
                 </span>
               </button>
@@ -354,8 +456,8 @@ export default function RepairPage() {
                 <tbody id="rows">
                   {lines.map((l, k) => (
                     <tr key={k}>
-                      <td>{l.name}</td>
-                      <td>{l.qtyText}</td>
+                      <td>{tx(l.name)}</td>
+                      <td>{tx(l.qtyText)}</td>
                       <td>{cell(l)}</td>
                     </tr>
                   ))}
@@ -401,14 +503,14 @@ export default function RepairPage() {
             <h2>{t(UI.proc)}</h2>
             {hasCaution && (
               <div id="precautions">
-                <List title={t(UI.cautions)} items={o.safety_precautions} />
-                {cache.plan.overall_safety_note && <p className="muted">{cache.plan.overall_safety_note}</p>}
+                <List title={t(UI.cautions)} items={(o.safety_precautions || []).map(tx)} />
+                {cache.plan.overall_safety_note && <p className="muted">{tx(cache.plan.overall_safety_note)}</p>}
               </div>
             )}
-            <Steps steps={o.steps} done={done} onToggle={f.toggleStep} />
+            <Steps steps={o.steps.map(tx)} done={done} onToggle={f.toggleStep} />
             <div id="limits">
               {o.requires_professional && <p className="pro-flag">{t(UI.needPro)}</p>}
-              <List title={t(UI.limits)} items={o.limitations} />
+              <List title={t(UI.limits)} items={(o.limitations || []).map(tx)} />
             </div>
           </section>
         </>
@@ -423,7 +525,7 @@ export default function RepairPage() {
             <div className="probs" id="probs">
               {live.problems.map((p, i) => (
                 <button key={i} type="button" className="prob" aria-pressed={i === prob} onClick={() => f.chooseProb(i)}>
-                  {i + 1}. {p.title}
+                  {i + 1}. {tx(p.title)}
                   {sev(p.severity)}
                 </button>
               ))}
@@ -433,8 +535,8 @@ export default function RepairPage() {
         {needPro && (
           <section className="card" id="pro">
             <h2>{t(UI.needPro)}</h2>
-            <p>{pl.reason}</p>
-            <List title={t(UI.safeNow)} items={pl.safety_actions} />
+            <p>{tx(pl.reason)}</p>
+            <List title={t(UI.safeNow)} items={(pl.safety_actions || []).map(tx)} />
             {!opts.length && <p className="muted">{t(UI.noDiy)}</p>}
           </section>
         )}
@@ -534,11 +636,11 @@ export default function RepairPage() {
             <h2>{t(UI.cur)}</h2>
             {photo && (
               <div id="current">
-                <PhotoBox photo={photo} live={live} prob={prob} alt="Home needing repair" />
+                <PhotoBox photo={photo} live={live} prob={prob} alt="Home needing repair" tx={tx} />
                 <p id="caption">
                   {live && P ? (
                     <>
-                      {P.title}
+                      {tx(P.title)}
                       {sev(P.severity)}
                     </>
                   ) : (
@@ -570,18 +672,18 @@ export default function RepairPage() {
           <section className="card" id="alerts">
             <h2>{t(UI.assess)}</h2>
             <div id="alertBody">
-              <p>{A.overall_assessment}</p>
+              <p>{tx(A.overall_assessment)}</p>
               {A.professional_inspection_required && <p className="pro-flag">{t(UI.proFlag)}</p>}
               {A.safety_warnings && A.safety_warnings.length > 0 && (
                 <>
                   <h3>{t(UI.warns)}</h3>
-                  <ul>{A.safety_warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>
+                  <ul>{A.safety_warnings.map((w, i) => <li key={i}>{tx(w)}</li>)}</ul>
                 </>
               )}
               {A.unknowns && A.unknowns.length > 0 && (
                 <details>
                   <summary>{t(UI.unknown)}</summary>
-                  <ul>{A.unknowns.map((w, i) => <li key={i}>{w}</li>)}</ul>
+                  <ul>{A.unknowns.map((w, i) => <li key={i}>{tx(w)}</li>)}</ul>
                 </details>
               )}
             </div>
@@ -590,10 +692,16 @@ export default function RepairPage() {
 
         {guide}
 
-        <p className="muted" id="about">
-          Aashray helps families repair their own homes with low-cost materials. Prototype. Photo analysis, repair advice and prices are generated by AI and are not an engineer’s inspection.
-        </p>
-        {live && idx === 1 && <p className="muted" id="aiNote">{t(UI.aiEn)}</p>}
+        <p className="muted" id="about">{t(UI.aboutRead)}</p>
+        {live && idx === 1 && translating && <p className="muted" id="aiNote" role="status">{t(UI.trWait)}</p>}
+        {live && idx === 1 && !translating && trFailed && (
+          <p className="muted" id="aiNote" role="status">
+            {t(UI.trFail)}{' '}
+            <button type="button" onClick={retryTr} style={{ background: 'none', border: 0, padding: 0, color: 'inherit', textDecoration: 'underline', cursor: 'pointer', font: 'inherit' }}>
+              {t(UI.trRetry)}
+            </button>
+          </p>
+        )}
       </main>
 
       <button className={'speak' + (reading ? ' on' : '')} id="fab" type="button" aria-label="Read the guide aloud" title="Read aloud" onClick={speak}>

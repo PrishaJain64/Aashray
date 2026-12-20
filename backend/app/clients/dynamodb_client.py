@@ -12,6 +12,7 @@ from botocore.config import Config
 from app.core.config import (
     AWS_REGION,
     DYNAMODB_ENDPOINT_URL,
+    DYNAMODB_HISTORY_TABLE,
     DYNAMODB_USERS_TABLE,
 )
 
@@ -26,10 +27,8 @@ def _credentials() -> dict:
 
 
 @lru_cache(maxsize=1)
-def get_users_table():
-    """The users table. Created lazily so the app starts without AWS set up."""
-
-    resource = boto3.resource(
+def _resource():
+    return boto3.resource(
         "dynamodb",
         region_name=AWS_REGION,
         endpoint_url=DYNAMODB_ENDPOINT_URL,
@@ -41,4 +40,14 @@ def get_users_table():
         **_credentials(),
     )
 
-    return resource.Table(DYNAMODB_USERS_TABLE)
+
+def get_users_table():
+    """The users table. Created lazily so the app starts without AWS set up."""
+
+    return _resource().Table(DYNAMODB_USERS_TABLE)
+
+
+def get_history_table():
+    """The photo-history table (partition key user_email, sort key id)."""
+
+    return _resource().Table(DYNAMODB_HISTORY_TABLE)

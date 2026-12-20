@@ -270,3 +270,46 @@ def research_material_prices(
         )
 
     return response
+
+
+def translate_texts(texts: list[str], target: str = "Hindi") -> list[str]:
+    """Translate a list of short texts, returning a list of the same length and order."""
+
+    import json
+
+    prompt = f"""
+    You are a translator for Aashray, a home repair guide for
+    low-income families in India.
+
+    Translate every string in the JSON array below into simple,
+    natural, spoken {target} (Devanagari script) that a village
+    resident can understand.
+
+    RULES:
+    - Return a JSON array of strings with EXACTLY {len(texts)} items,
+      in the same order. One output per input, never merge or skip.
+    - Keep numbers, rupee amounts, units (kg, cm, m) and the
+      symbols x, %, ₹ unchanged.
+    - Use common everyday words for materials (tin, tarpaulin,
+      cement, bitumen, lime, rope).
+    - Do not add explanations or notes.
+
+    Input:
+    {json.dumps(texts, ensure_ascii=False)}
+    """
+
+    response = get_client().models.generate_content(
+        model=MODEL_NAME,
+        contents=prompt,
+        config=types.GenerateContentConfig(
+            response_mime_type="application/json",
+            response_schema=list[str]
+        )
+    )
+
+    out = response.parsed
+
+    if not isinstance(out, list) or len(out) != len(texts):
+        raise ValueError("Gemini returned a wrong number of translations")
+
+    return [str(x) for x in out]

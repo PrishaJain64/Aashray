@@ -74,6 +74,17 @@ DYNAMODB_USERS_TABLE = os.getenv("DYNAMODB_USERS_TABLE", "aashray_users")
 # Only for a local DynamoDB (e.g. http://localhost:8000); leave empty for AWS.
 DYNAMODB_ENDPOINT_URL = os.getenv("DYNAMODB_ENDPOINT_URL") or None
 
+# ------------------------------------------------------------ photo history
+# Every analysis a signed-in person runs is saved: the photo goes to an Amazon
+# S3 bucket, the details (analysis, repair plan, prices, costs) to a DynamoDB
+# table. With the docker-compose stack both run locally in LocalStack.
+DYNAMODB_HISTORY_TABLE = os.getenv("DYNAMODB_HISTORY_TABLE", "aashray_history")
+S3_BUCKET = os.getenv("S3_BUCKET", "aashray-photos")
+# LocalStack serves S3 on the same endpoint as DynamoDB; empty means real AWS.
+S3_ENDPOINT_URL = os.getenv("S3_ENDPOINT_URL") or DYNAMODB_ENDPOINT_URL
+# DynamoDB items are limited to 400 KB; the saved details are kept below this.
+HISTORY_MAX_DETAILS_BYTES = int(os.getenv("HISTORY_MAX_DETAILS_BYTES", str(300 * 1024)))
+
 # Signs the login cookie. Required; generate one with:
 #   python -c "import secrets; print(secrets.token_urlsafe(48))"
 JWT_SECRET = os.getenv("JWT_SECRET")

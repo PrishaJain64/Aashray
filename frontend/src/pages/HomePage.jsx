@@ -100,7 +100,13 @@ export default function HomePage() {
   usePageMeta('Aashray – Affordable winter home repairs', DESCRIPTION);
 
   const { reading, toggle: toggleReading } = useReadAloud();
-  const read = () => toggleReading(() => ({ text: t.h1 + ' ' + t.h2, lang: lang === 'hi' ? 'hi-IN' : 'en-IN' }));
+  const read = () =>
+    toggleReading(() => ({
+      text: [t.h1, t.h2, t.cats, t.tin + '. ' + t.tinD, t.pla + '. ' + t.plaD, t.mud + '. ' + t.mudD, t.howT, t.s1, t.s2, t.s3, t.s4, t.s5, t.s6, t.safe, t.about]
+        .filter(Boolean)
+        .join('. '),
+      lang: lang === 'hi' ? 'hi-IN' : 'en-IN',
+    }));
 
   const [dialog, setDialog] = useState(null); // null | 'cost' | 'model'
 

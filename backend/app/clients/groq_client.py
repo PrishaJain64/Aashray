@@ -89,3 +89,37 @@ Return JSON matching this structure:
     result = json.loads(response.choices[0].message.content)
 
     return PriceResearchResult.model_validate(result)
+
+
+def translate_texts_groq(texts: list[str], target: str = "Hindi") -> list[str]:
+    """Backup translation (see gemini_client.translate_texts)."""
+
+    prompt = f"""
+Translate every string in "items" into simple, natural, spoken {target}
+(Devanagari script) for low-income families in India.
+
+Rules:
+- Return JSON: {{"items": [ ... ]}} with EXACTLY {len(texts)} strings,
+  same order, one output per input.
+- Keep numbers, rupee amounts, units and the symbols x, %, ₹ unchanged.
+- No explanations.
+
+Input:
+{json.dumps({"items": texts}, ensure_ascii=False)}
+"""
+
+    response = get_client().chat.completions.create(
+        model=MODEL_NAME,
+        messages=[{"role": "user", "content": prompt}],
+        temperature=0.2,
+        max_completion_tokens=6000,
+        response_format={"type": "json_object"}
+    )
+
+    data = json.loads(response.choices[0].message.content)
+    items = data.get("items") if isinstance(data, dict) else None
+
+    if not isinstance(items, list) or len(items) != len(texts):
+        raise ValueError("Groq returned a wrong number of translations")
+
+    return [str(x) for x in items]

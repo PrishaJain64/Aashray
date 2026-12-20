@@ -48,3 +48,15 @@ def repair_page():
 def login_page():
     """Login / register / reset password page."""
     return _index()
+
+
+@router.get("/history")
+def history_page():
+    """Past analyses of the signed-in person."""
+    return _index()
+
+
+@router.get("/history/{entry_id}")
+def history_entry_page(entry_id: str):
+    """One past analysis in full."""
+    return _index()

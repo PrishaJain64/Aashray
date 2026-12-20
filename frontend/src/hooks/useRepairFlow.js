@@ -11,11 +11,16 @@
  *
  * Before an analysis exists the page shows the built-in sample guide.
  *
+ * When a person is signed in, the photo and its results are also saved to their
+ * history (POST /api/history after step 1, PUT when the run ends) - see syncHistory.
+ *
  * Results are kept in `cache` (state, so the page re-renders) and mirrored in
  * cacheRef (so a second press of the button carries on where a failed run stopped).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { repairApi } from '../api/repairApi';
+import { historyApi } from '../api/historyApi';
+import { useAuth } from '../context/AuthContext';
 import { HOUSE_OF } from '../lib/repairData';
 import { buildLive, computeCosts, preparePhoto } from '../lib/costing';
 
@@ -49,6 +54,7 @@ export default function useRepairFlow(initialHouse) {
   const [msg, setMsg] = useState(null); // { key, detail?, raw?, info? }
   const [cache, setCache] = useState(newCache);
   const [loc, setLoc] = useState('');
+  const { user } = useAuth();
 
   const runId = useRef(0);
   const busyRef = useRef(false);
@@ -56,8 +62,13 @@ export default function useRepairFlow(initialHouse) {
   const stagesRef = useRef(IDLE);
   const photoRef = useRef(null);
   const locRef = useRef('');
+  const userRef = useRef(null);
+  const savedPhotoRef = useRef(null); // the (resized) photo that was analysed
+  const historyIdRef = useRef(null); // id of this photo's saved history entry
+  const historyChain = useRef(Promise.resolve()); // saves run one after another
   const scrolledRef = useRef(false);
   locRef.current = loc;
+  userRef.current = user && user.email;
 
   const live = useMemo(() => buildLive(cache), [cache]);
 
@@ -76,6 +87,8 @@ export default function useRepairFlow(initialHouse) {
     busyRef.current = false;
     setBusy(false);
     cacheRef.current = newCache();
+    historyIdRef.current = null;
+    savedPhotoRef.current = null;
     setCache(cacheRef.current);
     setProb(0);
     setOpt(0);
@@ -143,6 +156,28 @@ export default function useRepairFlow(initialHouse) {
     setDone(new Set());
   }, []);
 
+  /* ---------- history (signed-in people only) ---------- */
+  /* Saves the photo + everything known so far. The first call creates the entry,
+     later calls update it. Calls are chained so they never overlap, and a failure
+     never disturbs the repair guide (the history is a bonus). */
+  const syncHistory = useCallback(() => {
+    if (!userRef.current || !cacheRef.current.analysis) return;
+    const c = cacheRef.current;
+    const details = { analysis: c.analysis, plan: c.plan, prices: c.prices, costs: c.costs, geometry: c.geometry, location: locRef.current.trim() || null };
+    const blob = savedPhotoRef.current;
+    historyChain.current = historyChain.current
+      .then(async () => {
+        if (historyIdRef.current) {
+          await historyApi.update(historyIdRef.current, details);
+        } else if (blob) {
+          const r = await historyApi.create(blob, details);
+          // the person may have chosen another photo meanwhile
+          if (savedPhotoRef.current === blob) historyIdRef.current = r.item.id;
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   /* ---------- the pipeline ---------- */
   async function priceJob(run) {
     if (cacheRef.current.costs) return setStage('price', 'done');
@@ -201,7 +236,9 @@ export default function useRepairFlow(initialHouse) {
         const blob = await preparePhoto(file);
         const r = await repairApi.analyzeImage(blob, 'photo.jpg');
         if (run !== runId.current) return;
+        savedPhotoRef.current = blob;
         patch({ analysis: r.analysis });
+        syncHistory(); // keep the photo even if a later step fails
       }
       setStage('read', 'done');
       const analysis = cacheRef.current.analysis;
@@ -235,6 +272,7 @@ export default function useRepairFlow(initialHouse) {
       if (run === runId.current) {
         busyRef.current = false;
         setBusy(false);
+        syncHistory(); // the finished (or partly finished) results
       }
     }
   }

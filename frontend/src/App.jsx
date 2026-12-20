@@ -1,4 +1,5 @@
-/* Routes of the site: "/" home, "/app" repair guide, "/login" account page. */
+/* Routes of the site: "/" home, "/app" repair guide, "/login" account page,
+   "/history" the signed-in person's past photos, "/history/:id" one of them in full. */
 import { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
@@ -8,6 +9,8 @@ import { LangProvider } from './context/LangContext';
 const HomePage = lazy(() => import('./pages/HomePage'));
 const RepairPage = lazy(() => import('./pages/RepairPage'));
 const LoginPage = lazy(() => import('./pages/LoginPage'));
+const HistoryPage = lazy(() => import('./pages/HistoryPage'));
+const HistoryDetailPage = lazy(() => import('./pages/HistoryDetailPage'));
 
 /* a new page starts at the top (a #link inside a page is left alone) */
 function ScrollToTop() {
@@ -29,6 +32,8 @@ export default function App() {
               <Route path="/" element={<HomePage />} />
               <Route path="/app" element={<RepairPage />} />
               <Route path="/login" element={<LoginPage />} />
+              <Route path="/history" element={<HistoryPage />} />
+              <Route path="/history/:id" element={<HistoryDetailPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </Suspense>

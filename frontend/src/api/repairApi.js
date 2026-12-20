@@ -34,5 +34,9 @@ export const repairApi = {
       timeoutMs: 120000,
     }),
 
+  /** English AI text -> Hindi, same order: {success, texts} */
+  translate: (texts) =>
+    request('/api/translate', { method: 'POST', json: { texts, target: 'hi' }, timeoutMs: 120000 }),
+
   validateGeometry: (plan) => request('/api/validate-geometry', { method: 'POST', json: plan, timeoutMs: 30000 }),
 };

@@ -5,7 +5,8 @@
  *   checking   -> a neutral placeholder (no flash of "Login" for a signed-in person)
  *   signed out -> a Login / Register button that opens /login and comes back here afterwards
  *   signed in  -> the person's initial (and first name on the home page); it opens
- *                 a small menu with their name, email, a link to the other page and Log out
+ *                 a small menu with their name, email, Past history (their saved photos),
+ *                 a link to the other page and Log out
  *
  * variant="home"    pill button, used in the home page header
  * variant="repair"  round button, used in the repair guide header
@@ -25,6 +26,7 @@ const TEXT = {
     logout: 'Log out',
     loggingOut: 'Logging out…',
     guide: 'Repair guide',
+    history: 'Past history',
     home: 'Home',
     checking: 'Checking sign-in',
   },
@@ -37,6 +39,7 @@ const TEXT = {
     logout: 'लॉग आउट',
     loggingOut: 'लॉग आउट हो रहा है…',
     guide: 'मरम्मत गाइड',
+    history: 'पिछला इतिहास',
     home: 'होम',
     checking: 'लॉगिन की जाँच हो रही है',
   },
@@ -158,6 +161,9 @@ export default function ProfileMenu({ variant = 'home' }) {
             <b>{user.name}</b>
             <span className="profile-email">{user.email}</span>
           </div>
+          <Link role="menuitem" className="profile-item" to="/history">
+            {t.history}
+          </Link>
           <Link role="menuitem" className="profile-item" to={isHome ? '/app' : '/'}>
             {isHome ? t.guide : t.home}
           </Link>
