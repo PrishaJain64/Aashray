@@ -489,5 +489,3 @@ Interactive docs: **http://localhost:8000/docs**
 
 All of these return the same `index.html`; React Router picks the page in the browser.
 
-
-Add a license of your choice (for example MIT) before publishing.
