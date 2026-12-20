@@ -1,6 +1,29 @@
 # Aashray (आश्रय)
 
-**AI-powered, bilingual (English / Hindi) home-repair assistant for low-cost housing.**
+**AI-powered, bilingual (English / Hindi) home-repair assistant for low-cost housing. Built for Winter Hacks.**
+
+| | |
+|---|---|
+| 🎥 **Demo video (under 3 min)** | [Watch on YouTube](ADD-YOUTUBE-LINK) |
+| 🌐 **Live app** | [ADD-LIVE-URL](ADD-LIVE-URL) *(or "not deployed, see below")* |
+| 🧪 **Build note** | The repo runs fully in a **local sandbox** (LocalStack stands in for AWS DynamoDB and S3). Switching to the **cloud build** on real AWS needs only environment variables, with no code changes. See [AWS integration](#aws-integration). |
+
+---
+
+## The problem
+
+Millions of low-income rural families in India live in tin-sheet houses, plastic shelters and mud huts that let in cold wind, winter rain and damp, and they have no affordable way to learn what is wrong, whether a repair is safe to try, or what materials should cost. Official records count thousands of cold-exposure deaths (3,639 cold-wave deaths in 2019-2023 per NCRB data cited by the NHRC), widely regarded as undercounts, and only about 79.5% of rural homes are *pucca* (durable) versus 96.7% of urban ones. Small, cheap repairs made before the cold sets in can prevent much larger failures. Aashray puts an honest first adviser in a family's phone. The full write-up is in the project document.
+
+## What we built during Winter Hacks
+
+A working end-to-end prototype, from phone photo to a priced, step-by-step repair plan with a 3D before/after view:
+
+- **Photo to diagnosis.** Gemini reads the photo and reports only what is visible: housing type, each problem, severity, and what cannot be judged from a photo. Critical structural damage returns *no* DIY instructions, only safe actions and "get a professional".
+- **Live, local material pricing.** Gemini with **Google Search grounding** researches current rupee prices for the user's town or village, returns ranges with the web sources used, and falls back to Groq (clearly labelled "AI estimate") if grounding fails.
+- **Generative 3D before/after.** The AI writes geometry instructions for the damage and the repair; they are validated and snapped onto the house surface, then rendered with **Three.js** with an Original / Repaired toggle.
+- **Bilingual and low-literacy friendly.** English / Hindi interface, on-demand AI translation of the guide, and read-aloud.
+- **Same code, local sandbox or cloud.** Accounts (DynamoDB), photo history (S3 + DynamoDB) and login work identically on **LocalStack** and on **real AWS**: only environment variables change, with zero code changes.
+- **Resilient by design.** Price research and 3D generation run independently, so one failure doesn't block the rest. Every AI step that matters has a Gemini-to-Groq fallback.
 
 Aashray helps families living in tin-sheet houses, plastic shelters and mud huts protect their homes from cold, leaks and damp. A person uploads a photo of their house and the app:
 
@@ -17,6 +40,8 @@ Everything can be read in English or Hindi (AI-translated on demand) and read al
 
 ## Table of contents
 
+- [The problem](#the-problem)
+- [What we built during Winter Hacks](#what-we-built-during-winter-hacks)
 - [Tech stack](#tech-stack)
 - [Architecture](#architecture)
 - [Project structure](#project-structure)
@@ -27,6 +52,9 @@ Everything can be read in English or Hindi (AI-translated on demand) and read al
 - [API reference](#api-reference)
 - [Frontend routes](#frontend-routes)
 - [Troubleshooting](#troubleshooting)
+- [Challenges and what we learned](#challenges-and-what-we-learned)
+- [Next steps](#next-steps)
+- [AI tools, credits and licence](#ai-tools-credits-and-licence)
 - [Security notes](#security-notes)
 
 ---
@@ -489,3 +517,80 @@ Interactive docs: **http://localhost:8000/docs**
 
 All of these return the same `index.html`; React Router picks the page in the browser.
 
+---
+
+## Troubleshooting
+
+| Symptom | Likely cause |
+|---------|--------------|
+| `503: The frontend has not been built yet` | Run `npm install && npm run build` in `frontend/`, or use `npm run dev` and open http://localhost:5173 |
+| "Accounts are not available right now" | `JWT_SECRET` empty, LocalStack not running, `create_users_table` not run, or wrong `AWS_REGION` / table name. The server terminal shows the reason |
+| "History is not available right now" | `create_history_resources` not run, or LocalStack is down |
+| LocalStack fails to start | `LOCALSTACK_AUTH_TOKEN` missing or invalid |
+| Data disappears after restarting LocalStack | Persistence is not enabled. The Docker setup sets `PERSISTENCE=1`; for `lstk`, check LocalStack's persistence settings. Re-run the two create scripts |
+| `dynamodb-admin` shows no tables | `DYNAMO_ENDPOINT` must be `http://localhost:4566` and the region must match `AWS_REGION` |
+| No Google button | `GOOGLE_CLIENT_ID` empty, or the page's origin is not in the Google client's authorized JavaScript origins (`localhost` and `127.0.0.1` count as different origins) |
+| Reset email never arrives | `SMTP_*` not set (the link is printed in the server log instead), a wrong Gmail app password, or spam folder |
+| Logged out after every restart | `JWT_SECRET` changed between runs |
+| Photo analysis returns 502 | Missing or invalid `GEMINI_API_KEY`, or the model name in `GEMINI_MODEL` is not available to your key |
+| `docker compose up` warns about `localstack-init` | The optional init folder is not part of this repo. Use the two `scripts/` commands to create resources |
+
+---
+
+## Challenges and what we learned
+
+**1. Making LLM-generated 3D geometry trustworthy.** Asking a model to place "a patch over the hole" in 3D coordinates produces plausible-looking but often wrong output: patches floating in mid-air, parts inside walls, wrong scale. `app/services/geometry_validator.py` treats the model's output as a *suggestion*: it validates every component against the house type, normalises sizes, aligns each repair to its matching damage (`align_repairs_to_damage`), and snaps parts onto the real roof or wall surface with the correct orientation (`place_on_surfaces`). The same validation runs whether Gemini or the Groq backup wrote the plan.
+
+**2. Fitting rich results under DynamoDB's 400 KB item limit.** A saved analysis holds the diagnosis, repair plan, prices, costs and 3D geometry, which can exceed a DynamoDB item. `history_service._pack` caps the `details` JSON at `HISTORY_MAX_DETAILS_BYTES` (300 KB) and, if needed, drops the **regenerable 3D geometry first**, then the prices, so the part that cannot be recreated (the diagnosis and plan) is always kept. Small summary fields are stored separately so the history list never has to load the large blob. If the DynamoDB write fails after the photo reached S3, the photo is deleted again so no orphans remain.
+
+**3. Honest prices, not made-up ones.** Prices are returned as ranges, tagged as `grounded_research` (with sources) or `AI_estimates`, flagged as incomplete when an item is missing, and flagged for a shop check when quantity and price units don't match.
+
+**4. One codebase for sandbox and cloud.** A single `DYNAMODB_ENDPOINT_URL` switches the boto3 clients between LocalStack and AWS, so judges and contributors can run everything locally with no AWS account.
+
+## Next steps
+
+- **Field evaluation** with real photographs of each house type, compared against a mason's assessment. Accuracy of detection, advice and prices is not yet proven on real-world images.
+- **Hindi AI output:** have the AI *write* its analysis and steps in the chosen language, then add other regional languages (today only the interface and an on-demand translation are Hindi).
+- **Voice input, picture-based steps and an offline / low-bandwidth mode.**
+- **Better 3D:** cut real holes, follow the selected repair option, and support more house types and damage types.
+- **Local supply links** to nearby shops and masons, and **pointers to housing and relief schemes** families may qualify for.
+- **Partnerships** with NGOs and panchayats who can use the app on behalf of families without smartphones.
+
+*Limits to know about:* output is AI-generated guidance, not an engineer's inspection. Not every damage type can be shown in 3D (for example leaning walls or spreading damp), and brick or concrete houses get written advice only.
+
+---
+
+## AI tools, credits and licence
+
+### AI used inside the product
+- **Google Gemini** (`google-genai`): photo analysis, repair planning, search-grounded price research, translation, 3D instructions.
+- **Groq**: backup provider for prices, translation and 3D instructions.
+
+### AI coding tools used during development
+> ADD-HERE: list every AI coding assistant used (for example "Claude, GitHub Copilot, Cursor") and what it was used for.
+
+### Third-party libraries and services
+| Area | Credits |
+|------|---------|
+| Backend | [FastAPI](https://fastapi.tiangolo.com/), [Uvicorn](https://www.uvicorn.org/), [Pydantic](https://docs.pydantic.dev/), [Pillow](https://python-pillow.org/), [boto3](https://github.com/boto/boto3), [PyJWT](https://pyjwt.readthedocs.io/), [google-auth](https://github.com/googleapis/google-auth-library-python), [python-dotenv](https://github.com/theskumar/python-dotenv), [Requests](https://requests.readthedocs.io/), python-multipart |
+| Frontend | [React](https://react.dev/), [React Router](https://reactrouter.com/), [Vite](https://vite.dev/), [Three.js](https://threejs.org/) |
+| Local AWS and tooling | [LocalStack](https://www.localstack.cloud/), [dynamodb-admin](https://github.com/aaronshaf/dynamodb-admin) |
+| Fonts | Mukta, Barlow, Noto Sans Devanagari (Google Fonts, SIL Open Font License) |
+| Images | ADD-HERE: source and licence of the photos in `frontend/static/images/` |
+
+Statistics in [The problem](#the-problem) come from NCRB / NHRC, NSS Round 78 (2020-21) and World Bank / UN data. The full source list is in the project document.
+
+### Licence
+Released under the [MIT License](LICENSE).
+
+---
+
+## Security notes
+
+- **Never commit `backend/.env`.** It is git-ignored; keep it that way. If a key was ever shared or committed, rotate it (Gemini, Groq, LocalStack token, SMTP app password, `JWT_SECRET`).
+- Passwords are stored as salted hashes. Login sessions use an `HttpOnly`, `SameSite=Lax` cookie, which is also `Secure` on https.
+- Failed-login limits (5 per account and address, 30 per address, per 15 minutes) are kept in server memory, so each server process counts separately.
+- Google sign-in only accepts email addresses Google has verified.
+- For production: serve over **https**, set `APP_BASE_URL` to your https address, add it to Google's authorized origins, and use an IAM role or least-privilege keys.
+
+---
