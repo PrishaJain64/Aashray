@@ -111,7 +111,6 @@ POST /api/history           photo + all of the above    -> S3 + DynamoDB   (sign
 ```
 Final_Aashray/
 ├── README.md
-├── SETUP.md                          # older step-by-step setup notes
 ├── .gitignore
 │
 ├── backend/                          # FastAPI application
@@ -565,9 +564,6 @@ All of these return the same `index.html`; React Router picks the page in the br
 ### AI used inside the product
 - **Google Gemini** (`google-genai`): photo analysis, repair planning, search-grounded price research, translation, 3D instructions.
 - **Groq**: backup provider for prices, translation and 3D instructions.
-
-### AI coding tools used during development
-> ADD-HERE: list every AI coding assistant used (for example "Claude, GitHub Copilot, Cursor") and what it was used for.
 
 ### Third-party libraries and services
 | Area | Credits |
